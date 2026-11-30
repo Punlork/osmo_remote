@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+
+import '../../../../app/theme_presenter.dart';
+import '../../remote_state.dart';
+import '../../../../core/utils/strings.dart';
+import '../../../../core/theme/app_text.dart';
+import '../../../../core/theme/dimens.dart';
+import '../../../../core/theme/palette.dart';
+
+class Header extends StatelessWidget {
+  const Header({super.key, required this.state, required this.theme});
+  final RemoteState state;
+  final ThemePresenter theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Palette.of(context);
+    final p = state;
+    final color = p.recording
+        ? c.tally
+        : p.connected
+        ? c.secondary
+        : c.muted;
+    return Row(
+      children: [
+        Text(S.appName, style: AppText.brand.copyWith(color: c.primary)),
+        const SizedBox(width: Space.lg),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (p.connected) ...[
+                Semantics(
+                  label: p.gpsOn ? S.gpsOn : S.gpsOff,
+                  child: Icon(
+                    p.gpsOn ? Icons.gps_fixed : Icons.gps_off,
+                    size: Sizes.iconSm,
+                    color: p.gpsOn ? c.secondary : c.muted,
+                  ),
+                ),
+                const SizedBox(width: Space.md),
+                AnimatedContainer(
+                  duration: Motion.state,
+                  curve: Motion.ease,
+                  width: Sizes.dot,
+                  height: Sizes.dot,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: p.recording ? c.tally : c.muted),
+                ),
+                const SizedBox(width: Space.sm),
+              ],
+              Flexible(
+                child: Text(
+                  p.statusLine,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  textAlign: TextAlign.end,
+                  style: AppText.body.copyWith(color: color),
+                ),
+              ),
+              const SizedBox(width: Space.xs),
+              IconButton(
+                onPressed: theme.cycle,
+                tooltip: theme.label,
+                iconSize: Sizes.iconLg,
+                color: c.secondary,
+                icon: Icon(switch (theme.theme) {
+                  AppTheme.system => Icons.brightness_auto_outlined,
+                  AppTheme.light => Icons.light_mode_outlined,
+                  AppTheme.dark => Icons.dark_mode_outlined,
+                }),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

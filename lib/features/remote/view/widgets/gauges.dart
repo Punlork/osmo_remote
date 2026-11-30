@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+
+import '../../remote_state.dart';
+import '../../../../core/utils/strings.dart';
+import '../../../../core/theme/app_text.dart';
+import '../../../../core/theme/dimens.dart';
+import '../../../../core/theme/palette.dart';
+
+class Gauges extends StatelessWidget {
+  const Gauges({super.key, required this.state});
+  final RemoteState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Palette.of(context);
+    final p = state;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: Space.xl),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: c.hairline),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            _Gauge(S.battery, p.battery, low: p.batteryLow),
+            VerticalDivider(width: 1, color: c.hairline),
+            _Gauge(S.cardLeft, p.cardLeft, low: p.cardLow),
+            VerticalDivider(width: 1, color: c.hairline),
+            _Gauge(S.format, p.videoFormat),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Gauge extends StatelessWidget {
+  const _Gauge(this.label, this.value, {this.low = false});
+  final String label, value;
+  final bool low;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Palette.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value, maxLines: 1, style: AppText.figure.copyWith(color: low ? c.low : c.primary)),
+          const SizedBox(height: Space.xs),
+          Text(label, style: AppText.label.copyWith(color: c.secondary)),
+        ],
+      ),
+    );
+  }
+}

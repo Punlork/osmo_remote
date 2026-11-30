@@ -1,0 +1,37 @@
+import 'package:flutter/foundation.dart';
+
+import 'remote_state.dart';
+
+enum AlertKind { battery, card, disconnected }
+
+class CameraAlert {
+  const CameraAlert(this.kind, this.title, this.body);
+  final AlertKind kind;
+  final String title, body;
+}
+
+/// What the presenter may ask of the remote screen.
+abstract interface class RemoteView {
+  /// True while the screen is on top and the app is in the foreground.
+  bool get isActive;
+
+  /// One-off alert (sheet + vibration).
+  void showAlert(CameraAlert alert);
+}
+
+/// What the remote screen may ask of its presenter. State changes are published via [Listenable].
+abstract interface class RemotePresenter implements Listenable {
+  RemoteState get state;
+
+  void attachView(RemoteView view);
+  void detachView();
+
+  Future<void> connect();
+  Future<void> wake();
+  Future<void> sleep();
+  Future<void> toggleRecord();
+  Future<void> quickSwitch();
+  Future<void> switchMode(int mode);
+
+  void dispose();
+}
