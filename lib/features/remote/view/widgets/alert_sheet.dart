@@ -28,9 +28,9 @@ Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallba
                   switch (alert.kind) {
                     AlertKind.battery => Icons.battery_alert_outlined,
                     AlertKind.card => Icons.sd_card_alert_outlined,
-                    AlertKind.disconnected => Icons.bluetooth_disabled,
+                    AlertKind.disconnected => Icons.bluetooth_disabled_outlined,
                   },
-                  size: Sizes.iconLg,
+                  size: Sizes.icon,
                   color: alert.kind == AlertKind.disconnected ? c.secondary : c.low,
                 ),
                 const SizedBox(width: Space.md),
@@ -41,7 +41,7 @@ Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallba
             ),
             const SizedBox(height: Space.sm),
             Padding(
-              padding: const EdgeInsets.only(left: Sizes.iconLg + Space.md),
+              padding: const EdgeInsets.only(left: Sizes.icon + Space.md),
               child: Text(alert.body, style: AppText.body.copyWith(color: c.secondary)),
             ),
             const SizedBox(height: Space.xxl),

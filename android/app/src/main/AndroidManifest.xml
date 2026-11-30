@@ -25,8 +25,8 @@
     <uses-permission
         android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
+        android:name=".MainApplication"
         android:label="Osmo Remote"
-        android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -54,11 +54,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2"/>
-        <!-- Keeps Bluetooth + GPS alive in the background; stops when the app is swiped away. -->
+        <!-- Keeps Bluetooth + GPS alive in the background, also after the app is swiped away. -->
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="connectedDevice|location"
-            android:stopWithTask="true"
+            android:stopWithTask="false"
             android:exported="false"/>
     </application>
     <!-- Required to query activities that can process text, see:

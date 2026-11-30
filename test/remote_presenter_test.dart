@@ -79,7 +79,8 @@ void main() {
     await q.connect();
     camera.dropCtl.add(null);
     expect(q.state.phase, Phase.idle);
-    expect(q.state.statusLine, 'Connection lost');
+    expect(q.state.statusLine, 'Not connected');
+    expect(q.state.message, 'Connection lost');
     expect(notes.alerts, contains('Camera disconnected'));
     q.dispose();
   });
@@ -91,5 +92,36 @@ void main() {
     await p.wake();
     expect(camera.sent, ['sleep', 'wake']);
     expect(p.state.phase, Phase.ready);
+  });
+
+  test('no camera: header stays short, full error goes to the message line', () async {
+    final cam = FakeCamera()..nearby = null;
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications());
+    expect(q.state.message, isNull);
+    await q.connect();
+    expect(q.state.statusLine, 'Not connected');
+    expect(q.state.message, 'No camera found. Is it on, with Bluetooth enabled?');
+    q.dispose();
+  });
+
+  test('unavailable buttons explain why instead of doing nothing', () async {
+    final cam = FakeCamera();
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications());
+    final view = FakeView();
+    q.attachView(view);
+    await q.toggleRecord(); // not connected
+    await q.connect();
+    cam.statusCtl.add(status(recording: true));
+    await q.switchMode(0x00);
+    await q.quickSwitch();
+    await q.sleep();
+    expect(view.hints, [
+      'Connect the camera first',
+      'Stop recording to change mode',
+      'Stop recording to change mode',
+      'Stop recording before sleep',
+    ]);
+    expect(cam.sent, isEmpty);
+    q.dispose();
   });
 }

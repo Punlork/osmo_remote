@@ -17,6 +17,7 @@ class RemoteState {
     this.videoFormat = S.empty,
     this.keyLabel = S.rec,
     this.currentMode,
+    this.message,
   });
 
   final Phase phase;
@@ -25,6 +26,9 @@ class RemoteState {
 
   /// Selected quick mode, or null when a custom mode or nothing is active.
   final int? currentMode;
+
+  /// Longer text below the key: connection steps and errors. Null when there is nothing to say.
+  final String? message;
 
   bool get connected => phase == Phase.ready;
   bool get working => phase == Phase.working;

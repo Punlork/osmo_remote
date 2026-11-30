@@ -33,8 +33,8 @@ class Header extends StatelessWidget {
                 Semantics(
                   label: p.gpsOn ? S.gpsOn : S.gpsOff,
                   child: Icon(
-                    p.gpsOn ? Icons.gps_fixed : Icons.gps_off,
-                    size: Sizes.iconSm,
+                    p.gpsOn ? Icons.gps_fixed_outlined : Icons.gps_off_outlined,
+                    size: Sizes.icon,
                     color: p.gpsOn ? c.secondary : c.muted,
                   ),
                 ),
@@ -61,8 +61,9 @@ class Header extends StatelessWidget {
               IconButton(
                 onPressed: theme.cycle,
                 tooltip: theme.label,
-                iconSize: Sizes.iconLg,
+                iconSize: Sizes.icon,
                 color: c.secondary,
+                style: IconButton.styleFrom().copyWith(side: c.focusSide(Colors.transparent)),
                 icon: Icon(switch (theme.theme) {
                   AppTheme.system => Icons.brightness_auto_outlined,
                   AppTheme.light => Icons.light_mode_outlined,

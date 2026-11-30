@@ -17,6 +17,9 @@ abstract interface class RemoteView {
 
   /// One-off alert (sheet + vibration).
   void showAlert(CameraAlert alert);
+
+  /// Short note when a tapped button can't act yet, e.g. "Connect the camera first".
+  void showHint(String text);
 }
 
 /// What the remote screen may ask of its presenter. State changes are published via [Listenable].

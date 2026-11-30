@@ -20,10 +20,9 @@ abstract final class Radii {
 abstract final class Sizes {
   static const button = 56.0;
   static const sheetButton = 48.0;
-  static const chip = 36.0;
-  static const iconSm = 16.0;
-  static const iconMd = 18.0;
-  static const iconLg = 20.0;
+  static const chip = 44.0; // glove-friendly
+  static const icon = 18.0; // one icon size everywhere
+  static const focusRing = 2.0;
   static const dot = 8.0;
   static const recordKey = 280.0;
   static const ring = 16.0; // machined ring around the lens

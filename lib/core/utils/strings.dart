@@ -45,6 +45,13 @@ abstract final class S {
   static const notNow = 'Not now';
   static const ok = 'OK';
 
+  // Hints when a button can't act yet
+  static const connectFirst = 'Connect the camera first';
+  static const wakeFirst = 'Wake the camera first';
+  static const stillConnecting = 'Still connecting';
+  static const stopToChangeMode = 'Stop recording to change mode';
+  static const stopToSleep = 'Stop recording before sleep';
+
   // Header
   static const gpsOn = 'GPS on';
   static const gpsOff = 'GPS off';

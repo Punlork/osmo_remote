@@ -64,6 +64,11 @@ class Palette extends ThemeExtension<Palette> {
     lensOff: [Color(0xFFF4F4F5), Color(0xFFECECEE), Color(0xFFE4E4E7)],
   );
 
+  /// Hairline border that becomes a visible ring on keyboard/switch focus.
+  WidgetStateBorderSide focusSide(Color idle) => WidgetStateBorderSide.resolveWith(
+    (states) => states.contains(WidgetState.focused) ? BorderSide(color: primary, width: 2) : BorderSide(color: idle),
+  );
+
   static Palette of(BuildContext context) {
     final theme = Theme.of(context);
     return theme.extension<Palette>() ?? (theme.brightness == Brightness.dark ? dark : light);

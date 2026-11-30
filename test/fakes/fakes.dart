@@ -13,6 +13,7 @@ class FakeCamera implements CameraRepository {
   final dropCtl = StreamController<void>.broadcast(sync: true);
   final sent = <String>[];
   bool connected = false;
+  String? nearby = 'AA:BB:CC:DD:EE:FF';
 
   @override
   Stream<CameraStatus> get statuses => statusCtl.stream;
@@ -21,7 +22,7 @@ class FakeCamera implements CameraRepository {
   @override
   bool get isConnected => connected;
   @override
-  Future<String?> find() async => 'AA:BB:CC:DD:EE:FF';
+  Future<String?> find() async => nearby;
   @override
   Future<void> attach(String cameraId, {void Function(ConnectStep)? onStep}) async => connected = true;
   @override
@@ -74,8 +75,11 @@ class FakeView implements RemoteView {
   @override
   bool isActive;
   final shown = <AlertKind>[];
+  final hints = <String>[];
   @override
   void showAlert(CameraAlert alert) => shown.add(alert.kind);
+  @override
+  void showHint(String text) => hints.add(text);
 }
 
 CameraStatus status({int battery = 80, bool recording = false, int seconds = 0, int remain = 6120}) {

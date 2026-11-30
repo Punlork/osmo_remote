@@ -1,74 +1,71 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/dji/dji_protocol.dart';
-import '../../remote_state.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
+import '../../../../data/dji/dji_protocol.dart';
+import '../../remote_state.dart';
 
-/// One-tap camera modes. Disabled while recording, since the camera can't switch then.
+/// One-tap camera modes as a 3 x 2 grid: all visible, glove-sized. Muted when the camera can't switch.
 class ModeBar extends StatelessWidget {
   const ModeBar({super.key, required this.state, required this.onSelect});
   final RemoteState state;
   final ValueChanged<int> onSelect;
 
+  static const _columns = 3;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: Sizes.chip,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
+  Widget build(BuildContext context) {
+    final modes = quickModes.entries.toList();
+    return Column(
       children: [
-        for (final e in quickModes.entries) ...[
-          _Mode(
-            label: e.key,
-            selected: state.currentMode == e.value,
-            onTap: state.canSwitchMode ? () => onSelect(e.value) : null,
+        for (var r = 0; r < modes.length; r += _columns) ...[
+          if (r > 0) const SizedBox(height: Space.sm),
+          Row(
+            children: [
+              for (var i = r; i < r + _columns; i++) ...[
+                if (i > r) const SizedBox(width: Space.sm),
+                Expanded(
+                  child: i < modes.length
+                      ? _Mode(
+                          label: modes[i].key,
+                          selected: state.currentMode == modes[i].value,
+                          available: state.canSwitchMode,
+                          onTap: () => onSelect(modes[i].value),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(width: Space.sm),
         ],
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _Mode extends StatelessWidget {
-  const _Mode({required this.label, required this.selected, required this.onTap});
+  const _Mode({required this.label, required this.selected, required this.available, required this.onTap});
   final String label;
-  final bool selected;
-  final VoidCallback? onTap;
+  final bool selected, available;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = Palette.of(context);
     return Semantics(
-      button: true,
       selected: selected,
-      enabled: onTap != null,
-      child: Material(
-        color: selected ? c.primary : c.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.control),
-          side: BorderSide(color: selected ? c.primary : c.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.md),
-            child: Center(
-              child: Text(
-                label,
-                style: AppText.chip.copyWith(
-                  color: selected
-                      ? c.page
-                      : onTap == null
-                      ? c.muted
-                      : c.secondary,
-                ),
-              ),
-            ),
-          ),
-        ),
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(Sizes.chip),
+          padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
+          backgroundColor: selected ? c.primary : (available ? c.card : Colors.transparent),
+          foregroundColor: selected ? c.page : (available ? c.secondary : c.muted),
+          textStyle: AppText.chip,
+        ).copyWith(side: c.focusSide(selected ? c.primary : (available ? c.hairline : Colors.transparent))),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }

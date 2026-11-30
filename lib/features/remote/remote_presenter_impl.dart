@@ -69,24 +69,37 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   @override
   Future<void> sleep() async {
-    if (!state.connected) return;
+    if (_blocked(whileRecording: S.stopToSleep)) return;
     await _guard(_camera.sleep);
     _goAsleep();
   }
 
   @override
   Future<void> toggleRecord() async {
-    if (state.connected) await _guard(_camera.toggleRecord);
+    if (!_blocked()) await _guard(_camera.toggleRecord);
   }
 
   @override
   Future<void> quickSwitch() async {
-    if (state.canSwitchMode) await _guard(_camera.quickSwitch);
+    if (!_blocked(whileRecording: S.stopToChangeMode)) await _guard(_camera.quickSwitch);
   }
 
   @override
   Future<void> switchMode(int mode) async {
-    if (state.canSwitchMode) await _guard(() => _camera.switchMode(mode));
+    if (!_blocked(whileRecording: S.stopToChangeMode)) await _guard(() => _camera.switchMode(mode));
+  }
+
+  /// True (and tells the user why) when the camera can't take this command right now.
+  bool _blocked({String? whileRecording}) {
+    final st = state;
+    final why = switch (st.phase) {
+      Phase.working => S.stillConnecting,
+      Phase.asleep => S.wakeFirst,
+      Phase.idle => S.connectFirst,
+      Phase.ready => whileRecording != null && st.recording ? whileRecording : null,
+    };
+    if (why != null) _view?.showHint(why);
+    return why != null;
   }
 
   // ---- Model events ----
@@ -173,8 +186,10 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
           : switch (_phase) {
               Phase.ready => S.ready(s?.modeName ?? S.camera),
               Phase.asleep => S.asleep,
-              _ => _note,
+              Phase.working => S.connecting,
+              Phase.idle => S.notConnected,
             },
+      message: (_phase == Phase.idle || _phase == Phase.working) && _note != S.notConnected ? _note : null,
       recording: recording,
       photoMode: photo,
       gpsOn: _gpsOn,
@@ -200,7 +215,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       (_view?.isActive ?? false) ? _view!.showAlert(a) : _notifications.alert(a.kind.index + 1, a.title, a.body);
 
   Future<void> _work(Future<void> Function() job, {String? failNote}) async {
-    if (_phase == Phase.working) return;
+    if (_phase == Phase.working) return _view?.showHint(S.stillConnecting);
     _phase = Phase.working;
     _emit();
     try {
