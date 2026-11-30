@@ -6,6 +6,7 @@ import '../../../../core/utils/strings.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
+import '../../../../core/widgets/press_scale.dart';
 
 class Header extends StatelessWidget {
   const Header({super.key, required this.state, required this.theme});
@@ -58,17 +59,21 @@ class Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Space.xs),
-              IconButton(
-                onPressed: theme.cycle,
-                tooltip: theme.label,
-                iconSize: Sizes.icon,
-                color: c.secondary,
-                style: IconButton.styleFrom().copyWith(side: c.focusSide(Colors.transparent)),
-                icon: Icon(switch (theme.theme) {
-                  AppTheme.system => Icons.brightness_auto_outlined,
-                  AppTheme.light => Icons.light_mode_outlined,
-                  AppTheme.dark => Icons.dark_mode_outlined,
-                }),
+              PressScale(
+                child: IconButton(
+                  onPressed: theme.cycle,
+                  tooltip: theme.label,
+                  iconSize: Sizes.icon,
+                  color: c.secondary,
+                  style: IconButton.styleFrom(
+                    overlayColor: Colors.transparent, // press feedback is PressScale only
+                  ).copyWith(side: c.focusSide(Colors.transparent)),
+                  icon: Icon(switch (theme.theme) {
+                    AppTheme.system => Icons.brightness_auto_outlined,
+                    AppTheme.light => Icons.light_mode_outlined,
+                    AppTheme.dark => Icons.dark_mode_outlined,
+                  }),
+                ),
               ),
             ],
           ),

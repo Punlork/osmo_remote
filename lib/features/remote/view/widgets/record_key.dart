@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/utils/strings.dart';
+import '../../../../core/widgets/press_scale.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
@@ -26,12 +27,7 @@ class RecordKey extends StatefulWidget {
 }
 
 class _RecordKeyState extends State<RecordKey> {
-  bool _down = false, _focused = false;
-
-  void _press() {
-    if (widget.available) HapticFeedback.heavyImpact();
-    widget.onPressed();
-  }
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -50,16 +46,12 @@ class _RecordKeyState extends State<RecordKey> {
       label: on ? S.stopRecording : S.startRecording,
       child: FocusableActionDetector(
         onShowFocusHighlight: (v) => setState(() => _focused = v),
-        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _press())},
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed())},
         child: GestureDetector(
-          onTapDown: (_) => setState(() => _down = true),
-          onTapCancel: () => setState(() => _down = false),
-          onTapUp: (_) => setState(() => _down = false),
-          onTap: _press,
-          child: AnimatedScale(
-            scale: _down ? Motion.pressScale : 1,
-            duration: Motion.press,
-            curve: Motion.ease,
+          onTap: widget.onPressed,
+          // Recording is the big action: stronger buzz than the other buttons.
+          child: PressScale(
+            haptic: widget.available ? HapticFeedback.heavyImpact : HapticFeedback.lightImpact,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: Sizes.recordKey, maxHeight: Sizes.recordKey),
               child: AspectRatio(

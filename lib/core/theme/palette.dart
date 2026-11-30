@@ -85,6 +85,17 @@ class Palette extends ThemeExtension<Palette> {
       onSurface: primary,
     ),
     extensions: [this],
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    filledButtonTheme: const FilledButtonThemeData(style: _noOverlay),
+    outlinedButtonTheme: const OutlinedButtonThemeData(style: _noOverlay),
+    textButtonTheme: const TextButtonThemeData(style: _noOverlay),
+    iconButtonTheme: const IconButtonThemeData(style: _noOverlay),
+  );
+
+  static const _noOverlay = ButtonStyle(
+    overlayColor: WidgetStatePropertyAll(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
   );
 
   @override

@@ -6,6 +6,7 @@ import '../../../../core/utils/strings.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
+import '../../../../core/widgets/press_scale.dart';
 
 /// In-app alert: a bottom sheet plus a vibration, for when the phone is on the handlebar.
 Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallback? onReconnect}) {
@@ -46,26 +47,34 @@ Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallba
             ),
             const SizedBox(height: Space.xxl),
             if (onReconnect != null) ...[
-              FilledButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  onReconnect();
-                },
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(Sizes.sheetButton),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.button)),
+              PressScale(
+                child: FilledButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onReconnect();
+                  },
+                  style: FilledButton.styleFrom(
+                    overlayColor: Colors.transparent, // press feedback is PressScale only
+
+                    minimumSize: const Size.fromHeight(Sizes.sheetButton),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.button)),
+                  ),
+                  child: const Text(S.reconnect),
                 ),
-                child: const Text(S.reconnect),
               ),
               const SizedBox(height: Space.sm),
             ],
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(Sizes.sheetButton),
-                foregroundColor: c.secondary,
+            PressScale(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(
+                  overlayColor: Colors.transparent, // press feedback is PressScale only
+
+                  minimumSize: const Size.fromHeight(Sizes.sheetButton),
+                  foregroundColor: c.secondary,
+                ),
+                child: Text(onReconnect != null ? S.notNow : S.ok),
               ),
-              child: Text(onReconnect != null ? S.notNow : S.ok),
             ),
           ],
         ),

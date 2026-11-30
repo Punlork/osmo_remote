@@ -1,54 +1,47 @@
-"""Draws the app icon: a flat lens ring with a red record dot. Stdlib only, no gradients.
-Run: python3 tool/make_icon.py, then flutter_launcher_icons + flutter_native_splash (see README)."""
-import math, struct, zlib
+"""Draws the app icon (front-view helmet with an action cam on the chin mount) as SVG and renders
+PNGs with headless Google Chrome. Run: python3 tool/make_icon.py, then flutter_launcher_icons and
+flutter_native_splash (see README)."""
+import pathlib, subprocess, tempfile
 
-N = 1024
-GRAPHITE = (0x14, 0x14, 0x15)
-OFF_WHITE = (0xED, 0xED, 0xED)
-INK = (0x17, 0x17, 0x17)
-RED = (0xE5, 0x48, 0x4D)
-WHITE = (0xFF, 0xFF, 0xFF)
+CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+OUT = pathlib.Path('assets/icon')
+GRAPHITE, OFF_WHITE, INK, BODY, RED, WHITE = '#141415', '#EDEDED', '#171717', '#2A2A2D', '#E5484D', '#FFFFFF'
 
-
-def write_png(path, px):
-    raw = b''.join(b'\x00' + bytes(row) for row in px)
-    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xFFFFFFFF)
-    with open(path, 'wb') as f:
-        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', N, N, 8, 6, 0, 0, 0))
-                + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+HELMET = 'M26 58 C26 36 39 22 54 22 C69 22 82 36 82 58 L82 70 C82 76 78 80 72 80 L36 80 C30 80 26 76 26 70 Z'
 
 
-def cov(d):  # anti-aliased coverage from a signed distance in px
-    return max(0.0, min(1.0, 0.5 - d))
+def svg(helmet, body, lens, dot, bg=None, view='0 0 108 108', mono=False):
+    # Visor slot and a gap around the camera are cut out of the helmet, so the background shows
+    # through and the camera reads as a separate object on any colour.
+    cam = (f'<rect x="41" y="61" width="26" height="20" rx="4" fill="none" stroke="{body}" stroke-width="2.5"/>'
+           f'<circle cx="51" cy="71" r="5" fill="{lens}"/>') if mono else (
+           f'<rect x="40" y="60" width="28" height="22" rx="5" fill="{body}"/>'
+           f'<circle cx="51" cy="71" r="6.5" fill="#0F0F10" stroke="{lens}" stroke-width="2.5"/>'
+           f'<circle cx="62" cy="65" r="2.6" fill="{dot}"/>')
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}" width="1024" height="1024">
+  <defs><mask id="cut"><rect width="108" height="108" fill="#fff"/>
+    <rect x="32" y="40" width="44" height="14" rx="7" fill="#000"/>
+    <rect x="37" y="57" width="34" height="28" rx="8" fill="#000"/></mask></defs>
+  {f'<rect x="-50" y="-50" width="208" height="208" fill="{bg}"/>' if bg else ''}
+  <path d="{HELMET}" fill="{helmet}" mask="url(#cut)"/>
+  {cam}
+</svg>'''
 
 
-def draw(scale, ring, dot, bg=None):
-    """scale: ring outer diameter as a fraction of the canvas."""
-    c = N / 2
-    r_out = scale * N / 2
-    r_in = r_out * 0.76   # ring stroke = 24% of radius
-    r_dot = r_out * 0.40
-    rows = []
-    for y in range(N):
-        row = []
-        for x in range(N):
-            d = math.hypot(x + 0.5 - c, y + 0.5 - c)
-            ring_a = min(cov(d - r_out), 1 - cov(d - r_in))
-            dot_a = cov(d - r_dot)
-            col, a = (bg, 1.0) if bg else ((0, 0, 0), 0.0)
-            for paint, k in ((ring, ring_a), (dot, dot_a)):
-                if k > 0:
-                    out_a = k + a * (1 - k)
-                    col = tuple((paint[i] * k + col[i] * a * (1 - k)) / out_a for i in range(3))
-                    a = out_a
-            row += [round(v) for v in col] + [round(a * 255)]
-        rows.append(row)
-    return rows
+VARIANTS = {
+    'icon.png': svg(OFF_WHITE, BODY, OFF_WHITE, RED, bg=GRAPHITE, view='12 12 84 84'),  # legacy + iOS
+    'icon_fg.png': svg(OFF_WHITE, BODY, OFF_WHITE, RED),        # adaptive foreground, inside 66 dp safe zone
+    'icon_mono.png': svg(WHITE, WHITE, WHITE, WHITE, mono=True),  # Android 13 themed icon
+    'splash_dark.png': svg(OFF_WHITE, BODY, OFF_WHITE, RED),
+    'splash_light.png': svg(INK, BODY, OFF_WHITE, RED),
+}
 
-
-write_png('assets/icon/icon.png', draw(0.60, OFF_WHITE, RED, GRAPHITE))  # legacy + iOS
-write_png('assets/icon/icon_fg.png', draw(0.44, OFF_WHITE, RED))         # adaptive foreground (66% safe zone)
-write_png('assets/icon/icon_mono.png', draw(0.44, WHITE, WHITE))          # Android 13 themed icon
-write_png('assets/icon/splash_dark.png', draw(0.44, OFF_WHITE, RED))
-write_png('assets/icon/splash_light.png', draw(0.44, INK, RED))
-print('ok')
+with tempfile.TemporaryDirectory() as tmp:
+    for name, art in VARIANTS.items():
+        page = pathlib.Path(tmp) / 'icon.html'
+        page.write_text(f'<!doctype html><html><body style="margin:0;background:transparent">{art}</body></html>')
+        subprocess.run([CHROME, '--headless=old', '--disable-gpu', '--hide-scrollbars',
+                        '--default-background-color=00000000', '--window-size=1024,1024',
+                        f'--screenshot={(OUT / name).resolve()}', page.as_uri()],
+                       check=True, capture_output=True)
+        print('wrote', OUT / name)

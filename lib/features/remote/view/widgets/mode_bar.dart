@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
+import '../../../../core/widgets/press_scale.dart';
 import '../../../../data/dji/dji_protocol.dart';
 import '../../remote_state.dart';
 
@@ -55,17 +56,21 @@ class _Mode extends StatelessWidget {
     final c = Palette.of(context);
     return Semantics(
       selected: selected,
-      child: OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(Sizes.chip),
-          padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
-          backgroundColor: selected ? c.primary : (available ? c.card : Colors.transparent),
-          foregroundColor: selected ? c.page : (available ? c.secondary : c.muted),
-          textStyle: AppText.chip,
-        ).copyWith(side: c.focusSide(selected ? c.primary : (available ? c.hairline : Colors.transparent))),
-        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: PressScale(
+        child: OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+            overlayColor: Colors.transparent, // press feedback is PressScale only
+
+            minimumSize: const Size.fromHeight(Sizes.chip),
+            padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
+            backgroundColor: selected ? c.primary : (available ? c.card : Colors.transparent),
+            foregroundColor: selected ? c.page : (available ? c.secondary : c.muted),
+            textStyle: AppText.chip,
+          ).copyWith(side: c.focusSide(selected ? c.primary : (available ? c.hairline : Colors.transparent))),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
       ),
     );
   }

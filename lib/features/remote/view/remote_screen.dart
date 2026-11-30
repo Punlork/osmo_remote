@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../app/theme_presenter.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/theme/dimens.dart';
 import '../../../core/theme/palette.dart';
 import '../../../core/utils/strings.dart';
+import '../../../core/widgets/press_scale.dart';
 import '../remote_contract.dart';
 import '../remote_state.dart';
 import 'widgets/alert_sheet.dart';
@@ -50,7 +50,6 @@ class _RemoteScreenState extends State<RemoteScreen> implements RemoteView {
   @override
   void showHint(String text) {
     if (!mounted) return;
-    HapticFeedback.selectionClick();
     final c = Palette.of(context);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -124,6 +123,8 @@ class _Actions extends StatelessWidget {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.button));
     // Buttons always respond; when they can't act, the presenter explains why. Muted = not available now.
     ButtonStyle primary({bool available = true}) => FilledButton.styleFrom(
+      overlayColor: Colors.transparent, // press feedback is PressScale only
+
       minimumSize: const Size.fromHeight(Sizes.button),
       shape: shape,
       backgroundColor: available ? c.primary : c.card,
@@ -131,6 +132,8 @@ class _Actions extends StatelessWidget {
       textStyle: AppText.button,
     ).copyWith(side: c.focusSide(Colors.transparent));
     ButtonStyle secondary({bool available = true}) => OutlinedButton.styleFrom(
+      overlayColor: Colors.transparent, // press feedback is PressScale only
+
       minimumSize: const Size.fromHeight(Sizes.button),
       shape: shape,
       foregroundColor: available ? c.primary : c.muted,
@@ -142,32 +145,40 @@ class _Actions extends StatelessWidget {
       return Row(
         children: [
           Expanded(
-            child: OutlinedButton.icon(
-              onPressed: presenter.quickSwitch,
-              style: secondary(available: state.canSwitchMode),
-              icon: const Icon(Icons.swap_horiz_outlined, size: Sizes.icon),
-              label: const Text(S.quickSwitch),
+            child: PressScale(
+              child: OutlinedButton.icon(
+                onPressed: presenter.quickSwitch,
+                style: secondary(available: state.canSwitchMode),
+                icon: const Icon(Icons.swap_horiz_outlined, size: Sizes.icon),
+                label: const Text(S.quickSwitch),
+              ),
             ),
           ),
           const SizedBox(width: Space.md),
           Expanded(
-            child: OutlinedButton.icon(
-              onPressed: presenter.sleep,
-              style: secondary(available: !state.recording),
-              icon: const Icon(Icons.bedtime_outlined, size: Sizes.icon),
-              label: const Text(S.sleep),
+            child: PressScale(
+              child: OutlinedButton.icon(
+                onPressed: presenter.sleep,
+                style: secondary(available: !state.recording),
+                icon: const Icon(Icons.bedtime_outlined, size: Sizes.icon),
+                label: const Text(S.sleep),
+              ),
             ),
           ),
         ],
       );
     }
     if (state.asleep) {
-      return FilledButton(onPressed: presenter.wake, style: primary(), child: const Text(S.wakeCamera));
+      return PressScale(
+        child: FilledButton(onPressed: presenter.wake, style: primary(), child: const Text(S.wakeCamera)),
+      );
     }
-    return FilledButton(
-      onPressed: presenter.connect,
-      style: primary(available: !state.working),
-      child: Text(state.working ? S.connecting : S.connectCamera),
+    return PressScale(
+      child: FilledButton(
+        onPressed: presenter.connect,
+        style: primary(available: !state.working),
+        child: Text(state.working ? S.connecting : S.connectCamera),
+      ),
     );
   }
 }
