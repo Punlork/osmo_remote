@@ -19,6 +19,7 @@ class RemoteState {
     this.currentMode,
     this.presets = const [],
     this.currentPreset,
+    this.findingPresets = false,
     this.details = const [],
     this.message,
   });
@@ -30,8 +31,11 @@ class RemoteState {
   /// Selected quick mode, or null when a custom mode or nothing is active.
   final int? currentMode;
 
-  /// Display names of custom presets 1..n, in order.
-  final List<String> presets;
+  /// Custom presets the camera has shown, as (number, display name), in order.
+  final List<(int, String)> presets;
+
+  /// True while the camera's quick-switch menu is being stepped (finding or selecting a preset).
+  final bool findingPresets;
 
   /// Active custom preset (1-based), or null when a built-in mode is active.
   final int? currentPreset;

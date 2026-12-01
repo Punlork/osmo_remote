@@ -38,6 +38,9 @@ abstract final class S {
   static const connectCamera = 'Connect camera';
   static const wakeCamera = 'Wake camera';
   static const presets = 'Presets';
+  static const findPresets = 'Find presets';
+  static const findingPresets = 'Checking the camera…';
+  static const noPresetsYet = 'No custom presets found yet. Find presets steps through the camera\'s quick-switch list.';
   static String preset(int n) => 'Custom $n';
   static String presetWithSpec(int n, String spec) => 'C$n · $spec';
   static const details = 'Camera details';

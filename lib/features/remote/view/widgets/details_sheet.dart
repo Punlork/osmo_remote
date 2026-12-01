@@ -29,7 +29,9 @@ Future<void> showDetailsSheet(BuildContext context, RemotePresenter presenter) {
                   padding: const EdgeInsets.symmetric(vertical: Space.sm),
                   child: Row(
                     children: [
-                      Expanded(child: Text(label, style: AppText.body.copyWith(color: c.secondary))),
+                      Expanded(
+                        child: Text(label, style: AppText.body.copyWith(color: c.secondary)),
+                      ),
                       Text(value, style: AppText.body.copyWith(color: c.primary)),
                     ],
                   ),

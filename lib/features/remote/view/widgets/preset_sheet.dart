@@ -26,21 +26,31 @@ Future<void> showPresetSheet(BuildContext context, RemotePresenter presenter) {
               children: [
                 Text(S.presets, style: AppText.button.copyWith(color: c.primary)),
                 const SizedBox(height: Space.md),
-                for (var i = 0; i < s.presets.length; i++)
+                if (s.presets.isEmpty) Text(S.noPresetsYet, style: AppText.body.copyWith(color: c.secondary)),
+                for (final (n, name) in s.presets)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
-                      s.currentPreset == i + 1 ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      color: s.currentPreset == i + 1 ? c.primary : c.muted,
+                      s.currentPreset == n ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      color: s.currentPreset == n ? c.primary : c.muted,
                     ),
-                    title: Text(s.presets[i], style: AppText.body.copyWith(color: c.primary)),
-                    onTap: () => presenter.selectPreset(i + 1),
+                    title: Text(name, style: AppText.body.copyWith(color: c.primary)),
+                    onTap: () => presenter.selectPreset(n),
                     trailing: IconButton(
                       tooltip: S.renamePreset,
                       icon: Icon(Icons.edit_outlined, color: c.secondary),
-                      onPressed: () => _rename(context, presenter, i + 1, s.presets[i]),
+                      onPressed: () => _rename(context, presenter, n, name),
                     ),
                   ),
+                const SizedBox(height: Space.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: s.findingPresets ? null : presenter.findPresets,
+                    icon: const Icon(Icons.search, size: Sizes.icon),
+                    label: Text(s.findingPresets ? S.findingPresets : S.findPresets),
+                  ),
+                ),
                 const SizedBox(height: Space.md),
                 Text(S.presetsNote, style: AppText.body.copyWith(color: c.secondary)),
               ],

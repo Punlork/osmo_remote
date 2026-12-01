@@ -22,6 +22,12 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     ];
     _presetNames.load().then((stored) {
       _presets = {...stored, ..._presets}; // keep anything learned before the load finished
+      _seen.addAll([
+        ...(stored['seen'] ?? '').split(',').map(int.tryParse).whereType<int>(),
+        // Presets named or learned before the seen list existed.
+        for (final k in stored.keys)
+          if (RegExp(r'^(name|spec)\d+$').hasMatch(k)) int.parse(k.replaceAll(RegExp(r'\D'), '')),
+      ]);
       _emit();
     });
   }
@@ -31,6 +37,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   final NotificationRepository _notifications;
   final PresetNameRepository _presetNames;
   Map<String, String> _presets = {}; // 'nameN': user's name, 'specN': settings last seen on preset N
+  final _seen = <int>{}; // presets the camera has shown; it has no command to list them
   bool _switching = false;
   late final List<StreamSubscription> _subs;
   RemoteView? _view;
@@ -39,6 +46,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   Phase _phase = Phase.idle;
   String _note = S.notConnected;
   CameraStatus? _status;
+  CameraStatus? _applied; // last status outside an open QS menu, whose settings are real
   String? _cameraId;
   bool _gpsOn = false, _locationOk = false, _warnedBattery = false, _warnedCard = false;
   String _lastNotification = '';
@@ -98,31 +106,67 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   @override
   Future<void> selectPreset(int preset) async {
     if (_switching || _blocked(whileRecording: S.stopToChangeMode)) return;
-    // No BLE command selects a preset. The camera's QS key opens its quick-switch menu on the first entry, each
-    // press within ~1 s moves one entry on, and ~1.2 s without a press applies the pick. So keep pressing as soon
-    // as the camera shows each pick, and stop pressing once the pick is the preset we want.
     _switching = true;
     try {
       for (var i = 0; i < _maxPresses; i++) {
-        final before = _status;
-        final shown = _camera.statuses.firstWhere(
-          (s) =>
-              !s.settled &&
-              (before == null || before.settled || s.userMode != before.userMode || s.mode != before.mode),
-        );
-        await _guard(_camera.quickSwitch);
-        try {
-          await shown.timeout(const Duration(seconds: 1));
-        } on TimeoutException {
-          // camera didn't show a pick for this press; press again
-        }
-        if (_phase != Phase.ready) return;
+        if (!await _pressQs()) return;
         if (_status?.userMode == preset && !(_status?.settled ?? true)) break;
       }
     } finally {
       _switching = false;
     }
     if (_status?.userMode != preset) _view?.showHint(S.presetNotReached(_presetName(preset)));
+  }
+
+  @override
+  Future<void> findPresets() async {
+    final start = _status;
+    if (start == null || _switching || _blocked(whileRecording: S.stopToChangeMode)) return;
+    _switching = true;
+    _emit();
+    final found = <int>{};
+    var looped = false;
+    try {
+      (int, int)? first;
+      for (var i = 0; i < _maxPresses + 2 && !looped; i++) {
+        if (!await _pressQs()) return;
+        final s = _status!;
+        if (s.settled) continue;
+        if (s.userMode != 0) found.add(s.userMode);
+        first ??= (s.userMode, s.mode);
+        looped = i > 0 && (s.userMode, s.mode) == first;
+      }
+      // Let the camera apply the menu pick, then put it back where it was.
+      await _camera.statuses.firstWhere((s) => s.settled).timeout(const Duration(seconds: 3), onTimeout: () => start);
+    } finally {
+      _switching = false;
+    }
+    if (looped) {
+      _seen
+        ..clear()
+        ..addAll(found);
+      _presetNames.save('seen', _seen.join(','));
+    }
+    _emit();
+    if (start.userMode != 0) return selectPreset(start.userMode);
+    await _guard(() => _camera.switchMode(start.mode));
+  }
+
+  /// One QS key press, returning once the camera shows the resulting quick-switch pick. The QS key opens the
+  /// camera's menu on its first entry, each press within ~1 s moves one entry on, ~1.2 s idle applies the pick.
+  /// No BLE command selects a preset directly, so presets are reached by stepping this menu. False if the link went.
+  Future<bool> _pressQs() async {
+    final before = _status;
+    final shown = _camera.statuses.firstWhere(
+      (s) => !s.settled && (before == null || before.settled || s.userMode != before.userMode || s.mode != before.mode),
+    );
+    await _guard(_camera.quickSwitch);
+    try {
+      await shown.timeout(const Duration(seconds: 1));
+    } on TimeoutException {
+      // camera didn't show a pick for this press; caller presses again
+    }
+    return _phase == Phase.ready;
   }
 
   @override
@@ -133,8 +177,8 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     await _presetNames.save('name$preset', n);
   }
 
-  // shortcut: assumes up to 5 custom presets and a quick-switch list under 8 entries (this camera's has 6); widen if more.
-  static const presetCount = 5, _maxPresses = 8;
+  // shortcut: assumes a quick-switch list under 8 entries (this camera's has 6); widen if a camera has more.
+  static const _maxPresses = 8;
   String _presetName(int n) {
     final spec = _presets['spec$n'];
     return _presets['name$n'] ?? (spec == null ? S.preset(n) : S.presetWithSpec(n, spec));
@@ -142,6 +186,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   /// Remembers each preset's settings once the camera has applied it, so presets name themselves.
   void _learnPreset(CameraStatus s) {
+    if (s.userMode != 0 && _seen.add(s.userMode)) _presetNames.save('seen', _seen.join(','));
     if (s.userMode == 0 || !s.settled || _presets['spec${s.userMode}'] == s.spec) return;
     _presets['spec${s.userMode}'] = s.spec;
     _presetNames.save('spec${s.userMode}', s.spec);
@@ -168,6 +213,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   // ---- Model events ----
   void _onStatus(CameraStatus s) {
     _status = s;
+    if (s.settled) _applied = s;
     _learnPreset(s);
     if (_phase == Phase.asleep) {
       // Woken by its power button on the kept link. The grace period skips statuses still in flight from before sleep.
@@ -266,12 +312,13 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       batteryLow: s != null && s.battery <= 15,
       cardLeft: s == null ? S.empty : _cardLeft(s),
       cardLow: s?.cardLow ?? false,
-      videoFormat: s?.videoFormat.replaceAll('fps', '') ?? S.empty,
+      videoFormat: s == null ? S.empty : (_applied ?? s).videoFormat.replaceAll('fps', ''),
       keyLabel: recording ? formatClock(s!.recordSeconds) : (photo ? S.photo : S.rec),
       currentMode: s == null || s.userMode != 0 ? null : s.mode,
-      presets: [for (var n = 1; n <= presetCount; n++) _presetName(n)],
+      presets: [for (final n in _seen.toList()..sort()) (n, _presetName(n))],
+      findingPresets: _switching,
       currentPreset: s == null || s.userMode == 0 ? null : s.userMode,
-      details: s == null ? const [] : _details(s),
+      details: s == null ? const [] : _details(_applied ?? s),
     );
   }
 

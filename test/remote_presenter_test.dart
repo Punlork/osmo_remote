@@ -129,18 +129,18 @@ void main() {
     camera.statusCtl.add(status(user: 1));
     await p.renamePreset(1, '  Ride ');
     expect(p.state.statusLine, 'Ride · Ready');
-    expect(p.state.presets.first, 'Ride');
+    expect(p.state.presets.single, (1, 'Ride'));
     expect(names.saved['name1'], 'Ride');
     await p.renamePreset(1, '');
-    expect(p.state.presets.first, 'C1 · 2.7K 60'); // back to the learned settings name
+    expect(p.state.presets.single.$2, 'C1 · 2.7K 60'); // back to the learned settings name
     expect(names.saved.containsKey('name1'), isFalse);
   });
 
   test('presets name themselves from settings once applied; a staged QS pick is not learned', () {
     camera.statusCtl.add(status(user: 2, eis: 4, next: 1)); // staged: settings still belong to the old mode
-    expect(p.state.presets[1], 'Custom 2');
+    expect(p.state.presets.single, (2, 'Custom 2'));
     camera.statusCtl.add(status(user: 2, eis: 4));
-    expect(p.state.presets[1], 'C2 · 2.7K 60 HB');
+    expect(p.state.presets.single, (2, 'C2 · 2.7K 60 HB'));
     expect(p.state.statusLine, 'C2 · 2.7K 60 HB · Ready');
     expect(names.saved['spec2'], '2.7K 60 HB');
   });
@@ -151,6 +151,39 @@ void main() {
     camera.statusCtl.add(status(mode: 5));
     expect(p.state.details.map((d) => d.$1), containsAll([S.dPhotoSize, S.dPhotosLeft]));
     expect(p.state.details.map((d) => d.$1), isNot(contains(S.dFrameRate)));
+  });
+
+  test('while the QS menu is open, format keeps the last applied settings', () {
+    camera.statusCtl.add(status());
+    camera.statusCtl.add(status(mode: 5, next: 1)); // menu on a Photo entry, settings still the video ones
+    expect(p.state.videoFormat, '2.7K 60');
+    camera.dropCtl.add(null);
+    expect(p.state.videoFormat, S.empty); // nothing stale after a drop
+  });
+
+  test('only presets the camera has shown are listed', () {
+    expect(p.state.presets, isEmpty);
+    camera.statusCtl.add(status(user: 3));
+    camera.statusCtl.add(status(user: 1));
+    expect(p.state.presets.map((e) => e.$1), [1, 3]);
+    expect(names.saved['seen'], '3,1');
+  });
+
+  test('find presets steps the QS menu once round, keeps what it saw, restores the mode', () async {
+    // This camera's menu: C1, C2, C3, Photo, Video, then back to C1.
+    final menu = [(1, 1), (2, 1), (3, 1), (0, 5), (0, 1)];
+    var at = 0;
+    camera.statusCtl.add(status(user: 4)); // stale: seen before, gone from the camera now
+    camera.statusCtl.add(status(mode: 1));
+    camera.onQuickSwitch = () {
+      final (user, mode) = menu[at++ % menu.length];
+      camera.statusCtl.add(status(user: user, mode: mode, next: 1));
+    };
+    await p.findPresets();
+    expect(camera.sent.where((c) => c == 'qs').length, 6);
+    expect(camera.sent.last, 'mode 1'); // back to Video
+    expect(p.state.presets.map((e) => e.$1), [1, 2, 3]);
+    expect(names.saved['seen'], '1,2,3');
   });
 
   test('record sends explicit start/stop from the camera state', () async {

@@ -155,7 +155,9 @@ class _Actions extends StatelessWidget {
                 onPressed: () => showPresetSheet(context, presenter),
                 style: secondary(available: state.canSwitchMode),
                 icon: const Icon(Icons.tune_outlined, size: Sizes.icon),
-                label: Text(state.currentPreset == null ? S.presets : state.presets[state.currentPreset! - 1]),
+                label: Text(
+                  state.presets.where((p) => p.$1 == state.currentPreset).map((p) => p.$2).firstOrNull ?? S.presets,
+                ),
               ),
             ),
           ),
