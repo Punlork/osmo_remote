@@ -5,7 +5,9 @@ Flutter phone remote for the DJI Osmo Action 5 Pro over Bluetooth, built for a h
 - Connect + pair, big record key with timer
 - Live gauges: battery, card time left, video format
 - One-tap modes (Video, Slow-mo, Timelapse, Hyperlapse, Night, Photo), Quick switch
-- Sleep / wake the camera from the phone
+- Sleep the camera from the phone; press its power button to wake it and the app picks up by itself
+- Presets: switch to a custom preset by name; presets name themselves from their settings
+- Camera details sheet; GPS on/off switch
 - Phone GPS pushed to the camera (speed/route in clips)
 - Persistent notification with Record/Stop, Sleep/Wake; alerts for low battery, low card, disconnect
 - Light / dark / follow-phone theme, portrait only
@@ -33,6 +35,17 @@ flutter run --release
 python3 tool/make_icon.py && dart run flutter_launcher_icons && dart run flutter_native_splash:create  # regenerate icon/splash
 ```
 
+
+## Release
+
+Push a version tag and GitHub Actions builds a signed APK onto the Releases page:
+
+```sh
+git tag v1.1.0 && git push origin v1.1.0
+```
+
+Signing key: `my_self/secrets/osmo_remote/android/` (private). CI reads it from the repo secrets
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ## Reference:
 - https://github.com/konradit/osmosis
