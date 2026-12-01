@@ -41,6 +41,8 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   Map<String, String> _stored = {}; // settings: 'preset_nameN', 'preset_specN', 'preset_seen', 'gps_off'
   bool _gpsWanted = true;
   DateTime? _lastFix;
+  int _noFixTicks = 0;
+  static const _gpsRestartTicks = 120; // 30 s of 250 ms ticks
   final _seen = <int>{}; // presets the camera has shown; it has no command to list them
   bool _switching = false;
   late final List<StreamSubscription> _subs;
@@ -307,6 +309,13 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       if (fix != null && fix.time != _lastFix) {
         _lastFix = fix.time;
         _guard(() => _camera.pushGps(fix));
+      }
+      // Watchdog: no fix for a while (Android paused location, or the stream went silent) -> resubscribe, so GPS
+      // comes back by itself once location is allowed again, e.g. when the app is reopened.
+      _noFixTicks = fix == null ? _noFixTicks + 1 : 0;
+      if (_noFixTicks == _gpsRestartTicks) {
+        _noFixTicks = 0;
+        _location.stop().then((_) => _gpsTimer == null ? null : _location.start());
       }
       if (_gpsOn != (fix != null)) {
         _gpsOn = fix != null;

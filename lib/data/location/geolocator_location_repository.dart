@@ -26,9 +26,23 @@ class GeolocatorLocationRepository implements LocationRepository {
   @override
   Future<void> start() async {
     if (_sub != null || !await permitted) return;
-    _sub = Geolocator.getPositionStream(
-      locationSettings: AndroidSettings(accuracy: LocationAccuracy.best, intervalDuration: const Duration(seconds: 1)),
-    ).listen((p) => _fix = p, onError: (_) => _fix = null);
+    _sub =
+        Geolocator.getPositionStream(
+          locationSettings: AndroidSettings(
+            accuracy: LocationAccuracy.best,
+            intervalDuration: const Duration(seconds: 1),
+          ),
+        ).listen(
+          (p) => _fix = p,
+          // A dead stream must not block the next start() (Android can end it, e.g. after the app is swiped away).
+          onError: (_) => _drop(),
+          onDone: _drop,
+        );
+  }
+
+  void _drop() {
+    _sub = null;
+    _fix = null;
   }
 
   @override

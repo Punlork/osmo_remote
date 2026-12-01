@@ -184,6 +184,12 @@ void main() {
     expect(p.state.gpsOn, isTrue);
   });
 
+  test('GPS watchdog: no fix for 30 s restarts the location stream', () async {
+    final before = location.starts;
+    await Future<void>.delayed(const Duration(seconds: 31));
+    expect(location.starts, greaterThan(before));
+  }, timeout: const Timeout(Duration(seconds: 45)));
+
   test('GPS switch stops the phone GPS and pushes, and is remembered', () async {
     location.fix = fixAt(1);
     await p.toggleGps();

@@ -222,6 +222,7 @@ class CameraStatus {
   String get fpsName => '${_fps[fpsIdx] ?? '?'}';
   String get photoSize => _photoSize[resolution] ?? '?';
   String get eisName => _eis[eis] ?? '?';
+
   /// Short heat warning, or null at normal temperature.
   String? get heat => const {1: 'Warm', 2: 'Too hot to record', 3: 'Overheating'}[temp];
   bool get timelapse => mode == 0x02 || mode == 0x0A;

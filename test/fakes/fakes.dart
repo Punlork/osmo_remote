@@ -71,8 +71,13 @@ class FakeLocation implements LocationRepository {
   Future<bool> get permitted async => true;
   @override
   Future<bool> requestPermission() async => true;
+  int starts = 0;
   @override
-  Future<void> start() async => running = true;
+  Future<void> start() async {
+    starts++;
+    running = true;
+  }
+
   @override
   Future<void> stop() async => running = false;
   @override
