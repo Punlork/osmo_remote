@@ -9,9 +9,10 @@ import '../../../../core/theme/palette.dart';
 import '../../../../core/widgets/press_scale.dart';
 
 class Header extends StatelessWidget {
-  const Header({super.key, required this.state, required this.theme});
+  const Header({super.key, required this.state, required this.theme, required this.onToggleGps});
   final RemoteState state;
   final ThemePresenter theme;
+  final VoidCallback onToggleGps;
 
   @override
   Widget build(BuildContext context) {
@@ -31,15 +32,29 @@ class Header extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (p.connected) ...[
-                Semantics(
-                  label: p.gpsOn ? S.gpsOn : S.gpsOff,
-                  child: Icon(
-                    p.gpsOn ? Icons.gps_fixed_outlined : Icons.gps_off_outlined,
-                    size: Sizes.icon,
+                PressScale(
+                  child: IconButton(
+                    onPressed: onToggleGps,
+                    tooltip: !p.gpsEnabled
+                        ? S.gpsDisabled
+                        : p.gpsOn
+                        ? S.gpsOn
+                        : S.gpsSearching,
+                    iconSize: Sizes.icon,
                     color: p.gpsOn ? c.secondary : c.muted,
+                    style: IconButton.styleFrom(
+                      overlayColor: Colors.transparent, // press feedback is PressScale only
+                    ).copyWith(side: c.focusSide(Colors.transparent)),
+                    icon: Icon(
+                      !p.gpsEnabled
+                          ? Icons.gps_off_outlined
+                          : p.gpsOn
+                          ? Icons.gps_fixed_outlined
+                          : Icons.gps_not_fixed_outlined,
+                    ),
                   ),
                 ),
-                const SizedBox(width: Space.md),
+                const SizedBox(width: Space.xs),
                 AnimatedContainer(
                   duration: Motion.state,
                   curve: Motion.ease,

@@ -37,6 +37,9 @@ abstract interface class RemotePresenter implements Listenable {
   /// Steps the camera's quick-switch list until custom preset [preset] (1-based) is active.
   Future<void> selectPreset(int preset);
 
+  /// Turns the phone's GPS (and pushing it to the camera) on or off; remembered.
+  Future<void> toggleGps();
+
   /// Steps once through the camera's quick-switch menu to learn which custom presets exist, then restores the mode.
   Future<void> findPresets();
 

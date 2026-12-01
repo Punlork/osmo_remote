@@ -5,7 +5,7 @@ import 'app/theme_presenter.dart';
 import 'data/camera/ble_camera_repository.dart';
 import 'data/location/geolocator_location_repository.dart';
 import 'data/notification/android_notification_repository.dart';
-import 'data/presets/prefs_preset_name_repository.dart';
+import 'data/settings/prefs_settings_repository.dart';
 import 'features/remote/remote_presenter_impl.dart';
 
 /// Composition root: builds the models, injects them into presenters, starts the app.
@@ -20,7 +20,7 @@ Future<void> main() async {
         BleCameraRepository(),
         GeolocatorLocationRepository(),
         notifications,
-        PrefsPresetNameRepository(),
+        PrefsSettingsRepository(),
       ),
       theme: ThemePresenter(),
     ),

@@ -81,7 +81,7 @@ class _RemoteScreenState extends State<RemoteScreen> implements RemoteView {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Header(state: s, theme: widget.theme),
+                Header(state: s, theme: widget.theme, onToggleGps: presenter.toggleGps),
                 const SizedBox(height: Space.xxl),
                 GestureDetector(
                   onTap: s.details.isEmpty ? null : () => showDetailsSheet(context, presenter),

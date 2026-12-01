@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osmo_remote/core/utils/format.dart';
 import 'package:osmo_remote/core/utils/strings.dart';
+import 'package:osmo_remote/data/location/gps_fix.dart';
 import 'package:osmo_remote/features/remote/remote_contract.dart';
 import 'package:osmo_remote/features/remote/remote_presenter_impl.dart';
 import 'package:osmo_remote/features/remote/remote_state.dart';
@@ -10,14 +11,16 @@ import 'fakes/fakes.dart';
 void main() {
   late FakeCamera camera;
   late FakeNotifications notes;
-  late FakePresetNames names;
+  late FakeSettings names;
+  late FakeLocation location;
   late RemotePresenterImpl p;
 
   setUp(() async {
     camera = FakeCamera();
     notes = FakeNotifications();
-    names = FakePresetNames();
-    p = RemotePresenterImpl(camera, FakeLocation(), notes, names);
+    names = FakeSettings();
+    location = FakeLocation();
+    p = RemotePresenterImpl(camera, location, notes, names);
     await p.connect();
   });
 
@@ -130,10 +133,10 @@ void main() {
     await p.renamePreset(1, '  Ride ');
     expect(p.state.statusLine, 'Ride · Ready');
     expect(p.state.presets.single, (1, 'Ride'));
-    expect(names.saved['name1'], 'Ride');
+    expect(names.saved['preset_name1'], 'Ride');
     await p.renamePreset(1, '');
     expect(p.state.presets.single.$2, 'C1 · 2.7K 60'); // back to the learned settings name
-    expect(names.saved.containsKey('name1'), isFalse);
+    expect(names.saved.containsKey('preset_name1'), isFalse);
   });
 
   test('presets name themselves from settings once applied; a staged QS pick is not learned', () {
@@ -142,7 +145,7 @@ void main() {
     camera.statusCtl.add(status(user: 2, eis: 4));
     expect(p.state.presets.single, (2, 'C2 · 2.7K 60 HB'));
     expect(p.state.statusLine, 'C2 · 2.7K 60 HB · Ready');
-    expect(names.saved['spec2'], '2.7K 60 HB');
+    expect(names.saved['preset_spec2'], '2.7K 60 HB');
   });
 
   test('details list follows the mode: video rows vs photo rows', () {
@@ -161,12 +164,53 @@ void main() {
     expect(p.state.videoFormat, S.empty); // nothing stale after a drop
   });
 
+  GpsFix fixAt(int second) => GpsFix(
+    time: DateTime(2026, 1, 1, 0, 0, second),
+    lat: 1,
+    lon: 2,
+    altitudeM: 0,
+    speedMps: 0,
+    headingDeg: 0,
+    hAccuracyM: 1,
+    vAccuracyM: 1,
+    speedAccuracyMps: 1,
+    satellites: 9,
+  );
+
+  test('each new GPS fix is pushed once, not repeated 10x/s', () async {
+    location.fix = fixAt(1);
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    location.fix = fixAt(2);
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    expect(camera.sent.where((c) => c == 'gps').length, 2);
+    expect(p.state.gpsOn, isTrue);
+  });
+
+  test('GPS switch stops the phone GPS and pushes, and is remembered', () async {
+    location.fix = fixAt(1);
+    await p.toggleGps();
+    expect(location.running, isFalse);
+    expect(p.state.gpsEnabled, isFalse);
+    expect(names.saved['gps_off'], '1');
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(camera.sent, isNot(contains('gps')));
+
+    final q = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications(), names);
+    await Future<void>.delayed(Duration.zero);
+    expect(q.state.gpsEnabled, isFalse);
+    q.dispose();
+
+    await p.toggleGps();
+    expect(location.running, isTrue);
+    expect(names.saved.containsKey('gps_off'), isFalse);
+  });
+
   test('only presets the camera has shown are listed', () {
     expect(p.state.presets, isEmpty);
     camera.statusCtl.add(status(user: 3));
     camera.statusCtl.add(status(user: 1));
     expect(p.state.presets.map((e) => e.$1), [1, 3]);
-    expect(names.saved['seen'], '3,1');
+    expect(names.saved['preset_seen'], '3,1');
   });
 
   test('find presets steps the QS menu once round, keeps what it saw, restores the mode', () async {
@@ -183,7 +227,7 @@ void main() {
     expect(camera.sent.where((c) => c == 'qs').length, 6);
     expect(camera.sent.last, 'mode 1'); // back to Video
     expect(p.state.presets.map((e) => e.$1), [1, 2, 3]);
-    expect(names.saved['seen'], '1,2,3');
+    expect(names.saved['preset_seen'], '1,2,3');
   });
 
   test('record sends explicit start/stop from the camera state', () async {
@@ -212,7 +256,7 @@ void main() {
 
   test('no camera: header stays short, full error goes to the message line', () async {
     final cam = FakeCamera()..nearby = null;
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakePresetNames());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
     expect(q.state.message, isNull);
     await q.connect();
     expect(q.state.statusLine, 'Not connected');
@@ -222,7 +266,7 @@ void main() {
 
   test('unavailable buttons explain why instead of doing nothing', () async {
     final cam = FakeCamera();
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakePresetNames());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
     final view = FakeView();
     q.attachView(view);
     await q.toggleRecord(); // not connected

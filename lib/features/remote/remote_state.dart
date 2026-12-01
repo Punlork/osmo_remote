@@ -10,6 +10,7 @@ class RemoteState {
     this.recording = false,
     this.photoMode = false,
     this.gpsOn = false,
+    this.gpsEnabled = true,
     this.battery = S.empty,
     this.batteryLow = false,
     this.cardLeft = S.empty,
@@ -26,7 +27,7 @@ class RemoteState {
 
   final Phase phase;
   final String statusLine, battery, cardLeft, videoFormat, keyLabel;
-  final bool recording, photoMode, gpsOn, batteryLow, cardLow;
+  final bool recording, photoMode, gpsOn, gpsEnabled, batteryLow, cardLow;
 
   /// Selected quick mode, or null when a custom mode or nothing is active.
   final int? currentMode;

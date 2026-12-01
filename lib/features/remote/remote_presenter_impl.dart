@@ -8,26 +8,28 @@ import '../../data/camera/camera_repository.dart';
 import '../../data/dji/dji_protocol.dart';
 import '../../data/location/location_repository.dart';
 import '../../data/notification/notification_repository.dart';
-import '../../data/presets/preset_name_repository.dart';
+import '../../data/settings/settings_repository.dart';
 import 'remote_contract.dart';
 import 'remote_state.dart';
 
 /// Pure Dart: no widgets. Talks to the view only through [RemoteView] and [state].
 class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
-  RemotePresenterImpl(this._camera, this._location, this._notifications, this._presetNames) {
+  RemotePresenterImpl(this._camera, this._location, this._notifications, this._settings) {
     _subs = [
       _camera.statuses.listen(_onStatus),
       _camera.disconnects.listen((_) => _onDisconnect()),
       _notifications.buttonPresses.listen(_onButton),
     ];
-    _presetNames.load().then((stored) {
-      _presets = {...stored, ..._presets}; // keep anything learned before the load finished
+    _settings.load().then((stored) {
+      _stored = {...stored, ..._stored}; // keep anything learned before the load finished
       _seen.addAll([
-        ...(stored['seen'] ?? '').split(',').map(int.tryParse).whereType<int>(),
+        ...(stored['preset_seen'] ?? '').split(',').map(int.tryParse).whereType<int>(),
         // Presets named or learned before the seen list existed.
         for (final k in stored.keys)
-          if (RegExp(r'^(name|spec)\d+$').hasMatch(k)) int.parse(k.replaceAll(RegExp(r'\D'), '')),
+          if (RegExp(r'^preset_(name|spec)\d+$').hasMatch(k)) int.parse(k.replaceAll(RegExp(r'\D'), '')),
       ]);
+      _gpsWanted = stored['gps_off'] != '1';
+      if (!_gpsWanted) _stopGps();
       _emit();
     });
   }
@@ -35,8 +37,10 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   final CameraRepository _camera;
   final LocationRepository _location;
   final NotificationRepository _notifications;
-  final PresetNameRepository _presetNames;
-  Map<String, String> _presets = {}; // 'nameN': user's name, 'specN': settings last seen on preset N
+  final SettingsRepository _settings;
+  Map<String, String> _stored = {}; // settings: 'preset_nameN', 'preset_specN', 'preset_seen', 'gps_off'
+  bool _gpsWanted = true;
+  DateTime? _lastFix;
   final _seen = <int>{}; // presets the camera has shown; it has no command to list them
   bool _switching = false;
   late final List<StreamSubscription> _subs;
@@ -145,7 +149,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       _seen
         ..clear()
         ..addAll(found);
-      _presetNames.save('seen', _seen.join(','));
+      _settings.save('preset_seen', _seen.join(','));
     }
     _emit();
     if (start.userMode != 0) return selectPreset(start.userMode);
@@ -172,24 +176,24 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   @override
   Future<void> renamePreset(int preset, String name) async {
     final n = name.trim();
-    n.isEmpty ? _presets.remove('name$preset') : _presets['name$preset'] = n;
+    n.isEmpty ? _stored.remove('preset_name$preset') : _stored['preset_name$preset'] = n;
     _emit();
-    await _presetNames.save('name$preset', n);
+    await _settings.save('preset_name$preset', n);
   }
 
   // shortcut: assumes a quick-switch list under 8 entries (this camera's has 6); widen if a camera has more.
   static const _maxPresses = 8;
   String _presetName(int n) {
-    final spec = _presets['spec$n'];
-    return _presets['name$n'] ?? (spec == null ? S.preset(n) : S.presetWithSpec(n, spec));
+    final spec = _stored['preset_spec$n'];
+    return _stored['preset_name$n'] ?? (spec == null ? S.preset(n) : S.presetWithSpec(n, spec));
   }
 
   /// Remembers each preset's settings once the camera has applied it, so presets name themselves.
   void _learnPreset(CameraStatus s) {
-    if (s.userMode != 0 && _seen.add(s.userMode)) _presetNames.save('seen', _seen.join(','));
-    if (s.userMode == 0 || !s.settled || _presets['spec${s.userMode}'] == s.spec) return;
-    _presets['spec${s.userMode}'] = s.spec;
-    _presetNames.save('spec${s.userMode}', s.spec);
+    if (s.userMode != 0 && _seen.add(s.userMode)) _settings.save('preset_seen', _seen.join(','));
+    if (s.userMode == 0 || !s.settled || _stored['preset_spec${s.userMode}'] == s.spec) return;
+    _stored['preset_spec${s.userMode}'] = s.spec;
+    _settings.save('preset_spec${s.userMode}', s.spec);
   }
 
   @override
@@ -258,16 +262,37 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   void _onReady() {
     _phase = Phase.ready;
     _warnedBattery = _warnedCard = false;
+    if (_gpsWanted) _startGps();
+  }
+
+  /// GPS from connection on, not only while recording (DJI), so clips start with a fix.
+  void _startGps() {
     _location.start();
-    // DJI: push GPS at 10 Hz from connection on, not only while recording.
-    _gpsTimer ??= Timer.periodic(const Duration(milliseconds: 100), (_) {
+    // The phone makes ~1 fix/s. DJI's demo pushes at 10 Hz, but repeating a fix adds nothing and costs radio time,
+    // so each new fix goes out once.
+    _gpsTimer ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
       final fix = _location.freshFix;
-      if (fix != null) _guard(() => _camera.pushGps(fix));
+      if (fix != null && fix.time != _lastFix) {
+        _lastFix = fix.time;
+        _guard(() => _camera.pushGps(fix));
+      }
       if (_gpsOn != (fix != null)) {
         _gpsOn = fix != null;
         _emit();
       }
     });
+  }
+
+  @override
+  Future<void> toggleGps() async {
+    _gpsWanted = !_gpsWanted;
+    if (!_gpsWanted) {
+      _stopGps();
+    } else if (_phase == Phase.ready) {
+      _startGps();
+    }
+    _emit();
+    await _settings.save('gps_off', _gpsWanted ? '' : '1');
   }
 
   void _goAsleep() {
@@ -308,6 +333,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       recording: recording,
       photoMode: photo,
       gpsOn: _gpsOn,
+      gpsEnabled: _gpsWanted,
       battery: s == null ? S.empty : '${s.battery}%',
       batteryLow: s != null && s.battery <= 15,
       cardLeft: s == null ? S.empty : _cardLeft(s),

@@ -40,7 +40,8 @@ abstract final class S {
   static const presets = 'Presets';
   static const findPresets = 'Find presets';
   static const findingPresets = 'Checking the camera…';
-  static const noPresetsYet = 'No custom presets found yet. Find presets steps through the camera\'s quick-switch list.';
+  static const noPresetsYet =
+      'No custom presets found yet. Find presets steps through the camera\'s quick-switch list.';
   static String preset(int n) => 'Custom $n';
   static String presetWithSpec(int n, String spec) => 'C$n · $spec';
   static const details = 'Camera details';
@@ -82,6 +83,8 @@ abstract final class S {
 
   // Header
   static const gpsOn = 'GPS on';
+  static const gpsSearching = 'GPS on, waiting for a fix';
+  static const gpsDisabled = 'GPS turned off. Tap to turn on';
   static const gpsOff = 'GPS off';
   static const themeSystem = 'Theme: follow phone';
   static const themeLight = 'Theme: light';

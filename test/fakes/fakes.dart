@@ -6,7 +6,7 @@ import 'package:osmo_remote/data/dji/dji_protocol.dart';
 import 'package:osmo_remote/data/location/gps_fix.dart';
 import 'package:osmo_remote/data/location/location_repository.dart';
 import 'package:osmo_remote/data/notification/notification_repository.dart';
-import 'package:osmo_remote/data/presets/preset_name_repository.dart';
+import 'package:osmo_remote/data/settings/settings_repository.dart';
 import 'package:osmo_remote/features/remote/remote_contract.dart';
 
 class FakeCamera implements CameraRepository {
@@ -36,17 +36,18 @@ class FakeCamera implements CameraRepository {
     sent.add('qs');
     onQuickSwitch?.call();
   }
+
   @override
   Future<void> switchMode(int mode) async => sent.add('mode $mode');
   @override
   Future<void> sleep() async => sent.add('sleep');
   @override
-  Future<void> pushGps(GpsFix fix) async {}
+  Future<void> pushGps(GpsFix fix) async => sent.add('gps');
   @override
   Future<void> disconnect() async {}
 }
 
-class FakePresetNames implements PresetNameRepository {
+class FakeSettings implements SettingsRepository {
   final saved = <String, String>{};
   @override
   Future<Map<String, String>> load() async => {...saved};
@@ -55,16 +56,18 @@ class FakePresetNames implements PresetNameRepository {
 }
 
 class FakeLocation implements LocationRepository {
+  bool running = false;
+  GpsFix? fix;
   @override
   Future<bool> get permitted async => true;
   @override
   Future<bool> requestPermission() async => true;
   @override
-  Future<void> start() async {}
+  Future<void> start() async => running = true;
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => running = false;
   @override
-  GpsFix? get freshFix => null;
+  GpsFix? get freshFix => running ? fix : null;
 }
 
 class FakeNotifications implements NotificationRepository {
@@ -95,7 +98,18 @@ class FakeView implements RemoteView {
   void showHint(String text) => hints.add(text);
 }
 
-CameraStatus status({int battery = 80, bool recording = false, int seconds = 0, int remain = 6120, int mb = 48000, int power = 0, int user = 0, int mode = 1, int eis = 0, int next = 0}) {
+CameraStatus status({
+  int battery = 80,
+  bool recording = false,
+  int seconds = 0,
+  int remain = 6120,
+  int mb = 48000,
+  int power = 0,
+  int user = 0,
+  int mode = 1,
+  int eis = 0,
+  int next = 0,
+}) {
   final p = Uint8List(38);
   final b = ByteData.sublistView(p);
   p[0] = mode;

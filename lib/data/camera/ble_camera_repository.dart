@@ -82,6 +82,8 @@ class BleCameraRepository implements CameraRepository {
       _cameraId = ask.payload.sublist(0, 4);
       await _send(0x00, 0x19, ackNoResponse, connectAccept(), seq: ask.seq);
       await _send(0x1D, 0x05, cmdNoResponse, subscribeStatus);
+      // Fast link intervals only matter for pairing; low power wakes the radio ~5x less. Android-only, best effort.
+      await d.requestConnectionPriority(connectionPriorityRequest: ConnectionPriority.lowPower).catchError((_) {});
     } catch (_) {
       await d.disconnect();
       rethrow;
