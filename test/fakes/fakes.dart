@@ -27,8 +27,6 @@ class FakeCamera implements CameraRepository {
   @override
   Future<void> attach(String cameraId, {void Function(ConnectStep)? onStep}) async => connected = true;
   @override
-  Future<void> wake(String cameraId) async => sent.add('wake');
-  @override
   Future<void> setRecording(bool on) async => sent.add(on ? 'rec on' : 'rec off');
   void Function()? onQuickSwitch;
   @override

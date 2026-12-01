@@ -30,7 +30,6 @@ abstract interface class RemotePresenter implements Listenable {
   void detachView();
 
   Future<void> connect();
-  Future<void> wake();
   Future<void> sleep();
   Future<void> toggleRecord();
 

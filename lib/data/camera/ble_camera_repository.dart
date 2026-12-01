@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter_ble_peripheral/flutter_ble_peripheral.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../dji/dji_protocol.dart';
@@ -88,24 +87,6 @@ class BleCameraRepository implements CameraRepository {
       await d.disconnect();
       rethrow;
     }
-  }
-
-  /// Broadcasts the wake packet for 2 s.
-  @override
-  Future<void> wake(String cameraId) async {
-    // DJI's wake broadcast. Needs a public advertiser address, which Android apps can't use, so it rarely works.
-    final peripheral = FlutterBlePeripheral();
-    await peripheral.requestPermission();
-    await peripheral.start(
-      advertiseData: AdvertiseDataCore(
-        manufacturerId: wakeManufacturerId,
-        manufacturerData: wakeManufacturerData(cameraId),
-      ),
-      // Match the DJI remote: connectable (ADV_IND) and fast. The plugin default is non-connectable at ~1 packet/s.
-      androidSettings: const AndroidAdvertiseSettings(advertiseSettings: AdvertiseSettings(connectable: true)),
-    );
-    await Future<void>.delayed(const Duration(seconds: 2));
-    await peripheral.stop();
   }
 
   @override

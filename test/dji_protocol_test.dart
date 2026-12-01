@@ -47,10 +47,6 @@ void main() {
     expect(buildFrame(0x1D, 0x04, cmdResponseOrNot, 5, modeSwitch(defaultCameraId, 0x0A)), modeSwitchFrame);
   });
 
-  test('wake data is P + camera MAC reversed', () {
-    expect(wakeManufacturerData('AA:BB:CC:DD:EE:0F'), [0x50, 0x0F, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA]);
-  });
-
   test('gps payload layout', () {
     final p = gpsPush(
       utc: DateTime.utc(2026, 11, 30, 23, 5, 9),

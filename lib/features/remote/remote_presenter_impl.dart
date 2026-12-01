@@ -51,7 +51,6 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   String _note = S.notConnected;
   CameraStatus? _status;
   CameraStatus? _applied; // last status outside an open QS menu, whose settings are real
-  String? _cameraId;
   bool _gpsOn = false, _locationOk = false, _warnedBattery = false, _warnedCard = false;
   String _lastNotification = '';
   DateTime _asleepAt = DateTime(0);
@@ -73,27 +72,9 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     _step(S.searching);
     final id = await _camera.find();
     if (id == null) throw CameraException(CameraError.notFound);
-    _cameraId = id;
     await _camera.attach(id, onStep: _onStep);
     _onReady();
   });
-
-  @override
-  Future<void> wake() async {
-    // Still linked: the camera ignores commands while asleep and Android can't send DJI's wake broadcast,
-    // so the power button is the way; the app resumes on its own when status flows again.
-    if (_camera.isConnected) return _view?.showHint(S.pressPower);
-    await _wake();
-  }
-
-  Future<void> _wake() => _work(() async {
-    final id = _cameraId;
-    if (id == null) throw CameraException(CameraError.nothingToWake);
-    _step(S.waking);
-    await _camera.wake(id);
-    if (!_camera.isConnected) await _camera.attach(id, onStep: _onStep);
-    _onReady();
-  }, failNote: S.wakeFailed);
 
   @override
   Future<void> sleep() async {
@@ -237,7 +218,14 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   }
 
   void _onDisconnect() {
-    if (_phase != Phase.ready) return; // sleep drops the link; _work reports failures; idle has nothing to lose
+    if (_phase == Phase.asleep) {
+      // Asleep and the link went: nothing to resume on. Back to Connect, saying what to do.
+      _phase = Phase.idle;
+      _note = S.asleepDisconnected;
+      _status = null;
+      return _emit();
+    }
+    if (_phase != Phase.ready) return; // _work reports its own failures; idle has nothing to lose
     _stopGps();
     _phase = Phase.idle;
     _note = S.connectionLost;
@@ -249,7 +237,6 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   void _onButton(String id) => switch (id) {
     'rec' => toggleRecord(),
     'sleep' => sleep(),
-    'wake' => wake(),
     _ => null,
   };
 
@@ -398,7 +385,6 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       ? switch (e.error) {
           CameraError.notFound => S.noCamera,
           CameraError.rejected => S.rejected,
-          CameraError.nothingToWake => S.nothingToWake,
         }
       : S.connectFailed(e);
 
@@ -421,7 +407,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     final title = st.recording ? S.recordingFor(st.keyLabel) : (st.asleep ? S.asleep : st.statusLine);
     final text = st.asleep ? S.wakeHint : S.summary(st.battery, st.cardLeft, st.gpsOn);
     final buttons = st.asleep
-        ? {'wake': S.wake}
+        ? const <String, String>{} // the camera wakes from its own power button
         : {'rec': st.recording ? S.stop : (st.photoMode ? S.photo : S.record), 'sleep': S.sleep};
     final key = '$title|$text|$buttons';
     if (key == _lastNotification) return;

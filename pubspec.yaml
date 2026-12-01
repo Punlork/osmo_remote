@@ -38,7 +38,6 @@ dependencies:
   geolocator: ^14.1.2
   flutter_foreground_task: ^10.0.0
   flutter_local_notifications: ^22.3.3
-  flutter_ble_peripheral: ^3.2.0
   shared_preferences: ^2.5.5
 
 dev_dependencies:

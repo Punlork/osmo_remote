@@ -120,11 +120,8 @@ const defaultCameraId = [0x00, 0x00, 0x33, 0xFF];
 
 List<int> modeSwitch(List<int> cameraId, int mode) => [...cameraId, mode, 0x01, 0x47, 0x39, 0x36];
 
-/// Wake advertisement: manufacturer data "WKP" + camera MAC reversed. On Android the
-/// first two bytes ("WK") are the manufacturer id, the rest is the data.
-const wakeManufacturerId = 0x4B57;
-Uint8List wakeManufacturerData(String mac) =>
-    Uint8List.fromList([0x50, ...mac.split(':').reversed.map((h) => int.parse(h, radix: 16))]);
+// No wake broadcast: DJI's "WKP" advert only wakes the camera from a public BLE address, which Android apps
+// can't use (tested here, and in retweakeverything/osmo-action-remote). The camera's power button wakes it.
 
 /// GPS push (0017). Time is UTC hour + 8, exactly as the DJI demo sends it.
 Uint8List gpsPush({

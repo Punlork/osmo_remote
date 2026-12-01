@@ -61,7 +61,7 @@ class _RemoteScreenState extends State<RemoteScreen> implements RemoteView {
           backgroundColor: c.primary,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
-          // Sits above the bottom buttons so it never covers Connect / Wake.
+          // Sits above the bottom buttons so it never covers Connect.
           margin: const EdgeInsets.fromLTRB(Space.xxl, 0, Space.xxl, Space.xxl + Sizes.button + Space.md),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.button)),
         ),
@@ -176,8 +176,16 @@ class _Actions extends StatelessWidget {
       );
     }
     if (state.asleep) {
-      return PressScale(
-        child: FilledButton(onPressed: presenter.wake, style: primary(), child: const Text(S.wakeCamera)),
+      // Nothing to tap: only the camera's power button wakes it, and the app picks up on its own.
+      return SizedBox(
+        height: Sizes.button,
+        child: Center(
+          child: Text(
+            S.pressPower,
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(color: c.secondary),
+          ),
+        ),
       );
     }
     return PressScale(

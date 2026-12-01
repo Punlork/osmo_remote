@@ -3,7 +3,7 @@ import '../location/gps_fix.dart';
 
 enum ConnectStep { connecting, pairing }
 
-enum CameraError { notFound, rejected, nothingToWake }
+enum CameraError { notFound, rejected }
 
 class CameraException implements Exception {
   CameraException(this.error);
@@ -24,9 +24,6 @@ abstract interface class CameraRepository {
 
   /// Connects and pairs. [onStep] reports progress.
   Future<void> attach(String cameraId, {void Function(ConnectStep step)? onStep});
-
-  /// Sends the wake broadcast; works up to ~30 min after the camera went to sleep.
-  Future<void> wake(String cameraId);
 
   Future<void> setRecording(bool on);
   Future<void> quickSwitch();

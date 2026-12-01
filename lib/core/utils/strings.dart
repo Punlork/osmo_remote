@@ -14,10 +14,8 @@ abstract final class S {
   static const searching = 'Searching for camera';
   static const connecting = 'Connecting';
   static const pairing = 'Pairing, confirm on the camera if asked';
-  static const waking = 'Waking camera';
   static const noCamera = 'No camera found. Is it on, Bluetooth on, and DJI Mimo fully closed?';
-  static const nothingToWake = 'No camera to wake. Connect first';
-  static const wakeFailed = 'Camera did not wake. Press its power button, then tap Wake';
+  static const asleepDisconnected = 'Camera asleep and disconnected. Press its power button, then Connect';
   static const pressPower = 'Press the camera\'s power button. The app picks up by itself';
   static const rejected = 'Camera rejected the connection';
   static String connectFailed(Object e) => 'Connection failed: $e';
@@ -36,7 +34,6 @@ abstract final class S {
 
   // Buttons
   static const connectCamera = 'Connect camera';
-  static const wakeCamera = 'Wake camera';
   static const presets = 'Presets';
   static const findPresets = 'Find presets';
   static const findingPresets = 'Checking the camera…';
@@ -67,7 +64,6 @@ abstract final class S {
       'tap the pencil to set your own. Names stay on this phone.';
   static String presetNotReached(String name) => 'Could not reach $name. Is it in the camera\'s quick-switch list?';
   static const sleep = 'Sleep';
-  static const wake = 'Wake';
   static const record = 'Record';
   static const stop = 'Stop';
   static const reconnect = 'Reconnect';

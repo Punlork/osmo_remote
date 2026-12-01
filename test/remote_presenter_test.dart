@@ -74,12 +74,13 @@ void main() {
     expect(notes.alerts, ['Camera battery low']);
   });
 
-  test('sleep survives the link drop; unexpected drop alerts', () async {
+  test('link drop while asleep goes back to Connect quietly; unexpected drop alerts', () async {
     await p.sleep();
     expect(camera.sent, ['sleep']);
     camera.dropCtl.add(null);
-    expect(p.state.phase, Phase.asleep);
-    expect(notes.shown, contains('Wake'));
+    expect(p.state.phase, Phase.idle); // asleep and unlinked: back to Connect, with what to do
+    expect(p.state.message, S.asleepDisconnected);
+    expect(notes.alerts, isEmpty);
 
     final q = RemotePresenterImpl(camera, FakeLocation(), notes, names);
     await q.connect();
@@ -89,15 +90,6 @@ void main() {
     expect(q.state.message, 'Connection lost');
     expect(notes.alerts, contains('Camera disconnected'));
     q.dispose();
-  });
-
-  test('wake reattaches when the link dropped', () async {
-    await p.sleep();
-    camera.connected = false;
-    camera.dropCtl.add(null);
-    await p.wake();
-    expect(camera.sent, ['sleep', 'wake']);
-    expect(p.state.phase, Phase.ready);
   });
 
   test('Photo mode reports 0 min left: no false card-full alert, tile shows free GB', () {
@@ -238,14 +230,12 @@ void main() {
     expect(camera.sent, ['rec on', 'rec off']);
   });
 
-  test('asleep on a kept link: Wake asks for the power button; awake status after the grace period resumes', () async {
+  test('asleep on a kept link: awake status after the grace period resumes', () async {
     final view = FakeView();
     p.attachView(view);
     await p.sleep();
     camera.statusCtl.add(status()); // in flight from before sleep: ignored
     expect(p.state.phase, Phase.asleep);
-    await p.wake();
-    expect(view.hints, [S.pressPower]);
     expect(camera.sent, ['sleep']);
     await Future<void>.delayed(const Duration(seconds: 3));
     camera.statusCtl.add(status(power: 3));
