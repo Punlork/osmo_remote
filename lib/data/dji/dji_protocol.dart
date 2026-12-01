@@ -210,7 +210,6 @@ class CameraStatus {
   static const _photoSize = {4: 'L', 3: 'M'};
   static const _eis = {0: 'Off', 1: 'RockSteady', 2: 'HorizonSteady', 3: 'RockSteady+', 4: 'HorizonBalancing'};
   static const _eisShort = {1: 'RS', 2: 'HS', 3: 'RS+', 4: 'HB'};
-  static const _temp = {0: 'Normal', 1: 'Warm, can record', 2: 'Hot, cannot record', 3: 'Overheating, shutting down'};
 
   bool get recording => status == 0x03 || status == 0x05;
   // Free space, not minutes left: minutes are video-only and read 0 in other modes (false "card full").
@@ -223,8 +222,6 @@ class CameraStatus {
   String get fpsName => '${_fps[fpsIdx] ?? '?'}';
   String get photoSize => _photoSize[resolution] ?? '?';
   String get eisName => _eis[eis] ?? '?';
-  String get tempName => _temp[temp] ?? '?';
-
   /// Short heat warning, or null at normal temperature.
   String? get heat => const {1: 'Warm', 2: 'Too hot to record', 3: 'Overheating'}[temp];
   bool get timelapse => mode == 0x02 || mode == 0x0A;

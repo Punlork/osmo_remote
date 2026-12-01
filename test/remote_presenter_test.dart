@@ -74,22 +74,28 @@ void main() {
     expect(notes.alerts, ['Camera battery low']);
   });
 
-  test('link drop while asleep goes back to Connect quietly; unexpected drop alerts', () async {
-    await p.sleep();
-    expect(camera.sent, ['sleep']);
+  test('lost link: alert, reconnect by itself once the camera is back, no auto-record', () async {
+    camera.connected = false;
+    camera.failAttaches = 1; // still off on the first try
     camera.dropCtl.add(null);
-    expect(p.state.phase, Phase.idle); // asleep and unlinked: back to Connect, with what to do
-    expect(p.state.message, S.asleepDisconnected);
-    expect(notes.alerts, isEmpty);
-
-    final q = RemotePresenterImpl(camera, FakeLocation(), notes, names);
-    await q.connect();
-    camera.dropCtl.add(null);
-    expect(q.state.phase, Phase.idle);
-    expect(q.state.statusLine, 'Not connected');
-    expect(q.state.message, 'Connection lost');
     expect(notes.alerts, contains('Camera disconnected'));
-    q.dispose();
+    expect(p.state.working, isTrue);
+    expect(p.state.message, S.reconnecting);
+    expect(notes.shown, startsWith('Reconnecting to camera'));
+    await Future<void>.delayed(const Duration(seconds: 4));
+    expect(p.state.phase, Phase.ready);
+    expect(camera.sent, isNot(contains('rec on')));
+  });
+
+  test('link lost while asleep: no alert, reconnects quietly', () async {
+    await p.sleep();
+    notes.alerts.clear();
+    camera.connected = false;
+    camera.dropCtl.add(null);
+    expect(p.state.message, S.reconnectAsleep);
+    await Future<void>.delayed(Duration.zero);
+    expect(p.state.phase, Phase.ready);
+    expect(notes.alerts, isEmpty);
   });
 
   test('Photo mode reports 0 min left: no false card-full alert, tile shows free GB', () {
@@ -144,8 +150,8 @@ void main() {
     camera.statusCtl.add(status(eis: 1));
     expect(p.state.details, contains((S.dStabilisation, 'RockSteady')));
     camera.statusCtl.add(status(mode: 5));
-    expect(p.state.details.map((d) => d.$1), containsAll([S.dPhotoSize, S.dPhotosLeft]));
-    expect(p.state.details.map((d) => d.$1), isNot(contains(S.dFrameRate)));
+    expect(p.state.details.map((d) => d.$1), contains(S.dPhotosLeft));
+    expect(p.state.details.map((d) => d.$1), isNot(contains(S.dStabilisation)));
   });
 
   test('while the QS menu is open, format keeps the last applied settings', () {

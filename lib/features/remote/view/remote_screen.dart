@@ -9,10 +9,9 @@ import '../../../core/widgets/press_scale.dart';
 import '../remote_contract.dart';
 import '../remote_state.dart';
 import 'widgets/alert_sheet.dart';
-import 'widgets/details_sheet.dart';
+import 'widgets/details_panel.dart';
 import 'widgets/gauges.dart';
 import 'widgets/header.dart';
-import 'widgets/mode_bar.dart';
 import 'widgets/preset_sheet.dart';
 import 'widgets/record_key.dart';
 
@@ -46,8 +45,7 @@ class _RemoteScreenState extends State<RemoteScreen> implements RemoteView {
   bool get isActive => mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
-  void showAlert(CameraAlert alert) =>
-      showAlertSheet(context, alert, onReconnect: alert.kind == AlertKind.disconnected ? presenter.connect : null);
+  void showAlert(CameraAlert alert) => showAlertSheet(context, alert);
 
   @override
   void showHint(String text) {
@@ -83,12 +81,9 @@ class _RemoteScreenState extends State<RemoteScreen> implements RemoteView {
               children: [
                 Header(state: s, theme: widget.theme, onToggleGps: presenter.toggleGps),
                 const SizedBox(height: Space.xxl),
-                GestureDetector(
-                  onTap: s.details.isEmpty ? null : () => showDetailsSheet(context, presenter),
-                  child: Gauges(state: s),
-                ),
-                const SizedBox(height: Space.lg),
-                ModeBar(state: s, onSelect: presenter.switchMode),
+                Gauges(state: s),
+                const SizedBox(height: Space.md),
+                DetailsPanel(state: s),
                 Expanded(
                   child: Center(
                     child: RecordKey(
@@ -156,7 +151,8 @@ class _Actions extends StatelessWidget {
                 style: secondary(available: state.canSwitchMode),
                 icon: const Icon(Icons.tune_outlined, size: Sizes.icon),
                 label: Text(
-                  state.presets.where((p) => p.$1 == state.currentPreset).map((p) => p.$2).firstOrNull ?? S.presets,
+                  state.presets.where((p) => p.$1 == state.currentPreset).map((p) => p.$2).firstOrNull ??
+                      S.modesPresets,
                 ),
               ),
             ),

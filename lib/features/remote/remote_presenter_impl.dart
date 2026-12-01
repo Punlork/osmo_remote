@@ -52,6 +52,8 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   CameraStatus? _status;
   CameraStatus? _applied; // last status outside an open QS menu, whose settings are real
   bool _gpsOn = false, _locationOk = false, _warnedBattery = false, _warnedCard = false;
+  String? _cameraId; // last camera, for auto-reconnect
+  bool _reconnecting = false, _disposed = false;
   int _warnedHeat = 0; // highest heat level already alerted; back to 0 once the camera cools
   String _lastNotification = '';
   DateTime _asleepAt = DateTime(0);
@@ -73,6 +75,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     _step(S.searching);
     final id = await _camera.find();
     if (id == null) throw CameraException(CameraError.notFound);
+    _cameraId = id;
     await _camera.attach(id, onStep: _onStep);
     _onReady();
   });
@@ -224,21 +227,45 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   }
 
   void _onDisconnect() {
-    if (_phase == Phase.asleep) {
-      // Asleep and the link went: nothing to resume on. Back to Connect, saying what to do.
-      _phase = Phase.idle;
-      _note = S.asleepDisconnected;
-      _status = null;
-      return _emit();
-    }
-    if (_phase != Phase.ready) return; // _work reports its own failures; idle has nothing to lose
+    final wasAsleep = _phase == Phase.asleep;
+    if (!wasAsleep && _phase != Phase.ready) return; // _work reports its own failures; idle has nothing to lose
     _stopGps();
-    _phase = Phase.idle;
-    _note = S.connectionLost;
     _status = null;
-    _alert(const CameraAlert(AlertKind.disconnected, S.disconnectedTitle, S.disconnectedBody));
-    _emit();
+    if (!wasAsleep) _alert(const CameraAlert(AlertKind.disconnected, S.disconnectedTitle, S.disconnectedBody));
+    _reconnect(wasAsleep ? S.reconnectAsleep : S.reconnecting);
   }
+
+  /// After a lost link (battery swap, power-off, out of range, link dropped while asleep), keep trying the same
+  /// camera for a while so the rider only has to turn it on. Never starts recording by itself.
+  Future<void> _reconnect(String note) async {
+    final id = _cameraId;
+    if (id == null || _reconnecting) return;
+    _reconnecting = true;
+    _phase = Phase.working;
+    _note = note;
+    _emit();
+    final until = DateTime.now().add(_reconnectFor);
+    try {
+      while (!_disposed && DateTime.now().isBefore(until)) {
+        try {
+          await _camera.attach(id);
+          if (_disposed) return;
+          _onReady();
+          return;
+        } catch (_) {
+          await Future<void>.delayed(_retryEvery); // camera still off or out of range
+        }
+      }
+      if (_disposed) return;
+      _phase = Phase.idle;
+      _note = S.connectionLost;
+    } finally {
+      _reconnecting = false;
+      if (!_disposed) _emit();
+    }
+  }
+
+  static const _reconnectFor = Duration(minutes: 10), _retryEvery = Duration(seconds: 3);
 
   void _onButton(String id) => switch (id) {
     'rec' => toggleRecord(),
@@ -351,22 +378,14 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   }
 
   // ---- Helpers ----
+  /// Details beyond the gauges (battery, card left and format are already there).
   List<(String, String)> _details(CameraStatus s) => [
     (S.dMode, s.baseModeName),
     (S.dPreset, s.userMode == 0 ? S.none : _presetName(s.userMode)),
-    if (s.photo) ...[
-      (S.dPhotoSize, s.videoFormat),
-      (S.dPhotosLeft, '${s.remainPhotos}'),
-    ] else ...[
-      (S.dResolution, s.resolutionName),
-      (S.dFrameRate, '${s.fpsName} fps'),
-      (S.dStabilisation, s.eisName),
-      (S.dVideoLeft, formatDuration(s.remainSeconds)),
-    ],
+    s.photo ? (S.dPhotosLeft, '${s.remainPhotos}') : (S.dStabilisation, s.eisName),
     if (s.timelapse) (S.dInterval, '${s.timelapseTenths / 10} s'),
     (S.dCardFree, '${(s.remainMb / 1024).toStringAsFixed(1)} GB'),
-    (S.battery, '${s.battery}%'),
-    (S.dTemperature, s.tempName),
+    (S.dTemperature, s.heat ?? S.normal),
   ];
 
   static String _cardLeft(CameraStatus s) =>
@@ -406,15 +425,19 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   void _syncNotification() {
     final st = state;
-    if (st.working) return;
+    if (st.working && !_reconnecting) return;
     if (st.phase == Phase.idle) {
       _lastNotification = '';
       _notifications.hide();
       return;
     }
-    final title = st.recording ? S.recordingFor(st.keyLabel) : (st.asleep ? S.asleep : st.statusLine);
-    final text = st.asleep ? S.wakeHint : S.summary(st.battery, st.cardLeft, st.gpsOn, st.heat);
-    final buttons = st.asleep
+    final title = st.recording
+        ? S.recordingFor(st.keyLabel)
+        : (st.asleep ? S.asleep : (st.working ? S.reconnectingTitle : st.statusLine));
+    final text = st.asleep || st.working
+        ? (st.message ?? S.wakeHint)
+        : S.summary(st.battery, st.cardLeft, st.gpsOn, st.heat);
+    final buttons = st.asleep || st.working
         ? const <String, String>{} // the camera wakes from its own power button
         : {'rec': st.recording ? S.stop : (st.photoMode ? S.photo : S.record), 'sleep': S.sleep};
     final key = '$title|$text|$buttons';
@@ -425,6 +448,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   @override
   void dispose() {
+    _disposed = true;
     for (final s in _subs) {
       s.cancel();
     }

@@ -15,7 +15,9 @@ abstract final class S {
   static const connecting = 'Connecting';
   static const pairing = 'Pairing, confirm on the camera if asked';
   static const noCamera = 'No camera found. Is it on, Bluetooth on, and DJI Mimo fully closed?';
-  static const asleepDisconnected = 'Camera asleep and disconnected. Press its power button, then Connect';
+  static const reconnecting = 'Camera off or out of range. Reconnecting by itself; just turn it on';
+  static const reconnectAsleep = 'Camera asleep, link lost. Press its power button; the app reconnects by itself';
+  static const reconnectingTitle = 'Reconnecting to camera';
   static const pressPower = 'Press the camera\'s power button. The app picks up by itself';
   static const rejected = 'Camera rejected the connection';
   static String connectFailed(Object e) => 'Connection failed: $e';
@@ -41,17 +43,14 @@ abstract final class S {
       'No custom presets found yet. Find presets steps through the camera\'s quick-switch list.';
   static String preset(int n) => 'Custom $n';
   static String presetWithSpec(int n, String spec) => 'C$n · $spec';
-  static const details = 'Camera details';
-  static const detailsHint = 'Details ›';
+  static const modes = 'Modes';
+  static const modesPresets = 'Modes & presets';
+  static const normal = 'Normal';
   static const none = 'None';
   static const dMode = 'Mode';
   static const dPreset = 'Preset';
-  static const dResolution = 'Resolution';
-  static const dFrameRate = 'Frame rate';
   static const dStabilisation = 'Stabilisation';
-  static const dPhotoSize = 'Photo size';
   static const dPhotosLeft = 'Photos left';
-  static const dVideoLeft = 'Video left';
   static const dInterval = 'Interval';
   static const dCardFree = 'Card free';
   static const dTemperature = 'Temperature';
@@ -66,8 +65,6 @@ abstract final class S {
   static const sleep = 'Sleep';
   static const record = 'Record';
   static const stop = 'Stop';
-  static const reconnect = 'Reconnect';
-  static const notNow = 'Not now';
   static const ok = 'OK';
 
   // Hints when a button can't act yet
@@ -98,7 +95,7 @@ abstract final class S {
   static const cardLowTitle = 'Camera card almost full';
   static String cardLowBody(String left) => 'Only $left left on the card';
   static const disconnectedTitle = 'Camera disconnected';
-  static const disconnectedBody = 'Tap Reconnect when it is back in range';
+  static const disconnectedBody = 'Reconnecting by itself. Just turn the camera on or come back in range';
 
   // Persistent notification
   static String recordingFor(String clock) => 'Recording $clock';

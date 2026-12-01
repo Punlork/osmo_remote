@@ -24,8 +24,16 @@ class FakeCamera implements CameraRepository {
   bool get isConnected => connected;
   @override
   Future<String?> find() async => nearby;
+  int failAttaches = 0; // next N attaches throw, like a camera that is still off
   @override
-  Future<void> attach(String cameraId, {void Function(ConnectStep)? onStep}) async => connected = true;
+  Future<void> attach(String cameraId, {void Function(ConnectStep)? onStep}) async {
+    if (failAttaches > 0) {
+      failAttaches--;
+      throw Exception('camera off');
+    }
+    connected = true;
+  }
+
   @override
   Future<void> setRecording(bool on) async => sent.add(on ? 'rec on' : 'rec off');
   void Function()? onQuickSwitch;

@@ -7,7 +7,9 @@ Flutter phone remote for the DJI Osmo Action 5 Pro over Bluetooth, built for a h
 - One-tap modes (Video, Slow-mo, Timelapse, Hyperlapse, Night, Photo), Quick switch
 - Sleep the camera from the phone; press its power button to wake it and the app picks up by itself
 - Presets: switch to a custom preset by name; presets name themselves from their settings
-- Camera details sheet; GPS on/off switch
+- Camera details on the main screen; modes and presets in one sheet; GPS on/off switch
+- Reconnects by itself after a battery swap or lost link (never starts recording by itself)
+- Heat warnings (warm / too hot to record) as alerts and in the notification
 - Phone GPS pushed to the camera (speed/route in clips)
 - Persistent notification with Record/Stop, Sleep/Wake; alerts for low battery, low card, disconnect
 - Light / dark / follow-phone theme, portrait only

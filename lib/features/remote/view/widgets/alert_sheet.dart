@@ -9,7 +9,7 @@ import '../../../../core/theme/palette.dart';
 import '../../../../core/widgets/press_scale.dart';
 
 /// In-app alert: a bottom sheet plus a vibration, for when the phone is on the handlebar.
-Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallback? onReconnect}) {
+Future<void> showAlertSheet(BuildContext context, CameraAlert alert) {
   HapticFeedback.vibrate();
   final c = Palette.of(context);
   return showModalBottomSheet<void>(
@@ -47,24 +47,6 @@ Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallba
               child: Text(alert.body, style: AppText.body.copyWith(color: c.secondary)),
             ),
             const SizedBox(height: Space.xxl),
-            if (onReconnect != null) ...[
-              PressScale(
-                child: FilledButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    onReconnect();
-                  },
-                  style: FilledButton.styleFrom(
-                    overlayColor: Colors.transparent, // press feedback is PressScale only
-
-                    minimumSize: const Size.fromHeight(Sizes.sheetButton),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.button)),
-                  ),
-                  child: const Text(S.reconnect),
-                ),
-              ),
-              const SizedBox(height: Space.sm),
-            ],
             PressScale(
               child: TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -74,7 +56,7 @@ Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallba
                   minimumSize: const Size.fromHeight(Sizes.sheetButton),
                   foregroundColor: c.secondary,
                 ),
-                child: Text(onReconnect != null ? S.notNow : S.ok),
+                child: const Text(S.ok),
               ),
             ),
           ],

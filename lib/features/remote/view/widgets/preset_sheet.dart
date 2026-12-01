@@ -5,8 +5,9 @@ import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
 import '../../../../core/utils/strings.dart';
 import '../../remote_contract.dart';
+import 'mode_bar.dart';
 
-/// Custom presets list: tap to switch the camera to one, pencil to rename it. Stays open and follows live state.
+/// Built-in modes plus the custom presets list: tap to switch the camera to one, pencil to rename it. Stays open and follows live state.
 Future<void> showPresetSheet(BuildContext context, RemotePresenter presenter) {
   final c = Palette.of(context);
   return showModalBottomSheet<void>(
@@ -24,8 +25,12 @@ Future<void> showPresetSheet(BuildContext context, RemotePresenter presenter) {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(S.presets, style: AppText.button.copyWith(color: c.primary)),
+                Text(S.modes, style: AppText.button.copyWith(color: c.primary)),
                 const SizedBox(height: Space.md),
+                ModeBar(state: s, onSelect: presenter.switchMode),
+                const SizedBox(height: Space.xl),
+                Text(S.presets, style: AppText.button.copyWith(color: c.primary)),
+                const SizedBox(height: Space.sm),
                 if (s.presets.isEmpty) Text(S.noPresetsYet, style: AppText.body.copyWith(color: c.secondary)),
                 for (final (n, name) in s.presets)
                   ListTile(
