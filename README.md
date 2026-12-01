@@ -33,4 +33,13 @@ flutter run --release
 python3 tool/make_icon.py && dart run flutter_launcher_icons && dart run flutter_native_splash:create  # regenerate icon/splash
 ```
 
+
+## Reference:
+- https://github.com/konradit/osmosis
+- retweakeverything/osmo-action-remote
+- datagutt/node-osmo
+- yigitkonur/lib-osmo-ble
+- xaionaro-go/djictl
+- sheeprine/freeclinker
+
 Licences: flutter_blue_plus is free for personal use only (paid for commercial use). DJI's protocol docs are under the DJI developer EULA.

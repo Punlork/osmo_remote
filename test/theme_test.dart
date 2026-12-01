@@ -23,7 +23,7 @@ void main() {
   // page background was still fading, so cards and text flashed against the page.
   testWidgets('palette and page background agree on every frame of a theme switch', (tester) async {
     final theme = ThemePresenter();
-    final remote = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications());
+    final remote = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications(), FakePresetNames());
     await tester.pumpWidget(OsmoRemoteApp(remote: remote, theme: theme));
     final ctx = tester.element(find.text('Osmo Remote'));
 

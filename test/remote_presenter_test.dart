@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osmo_remote/core/utils/format.dart';
+import 'package:osmo_remote/core/utils/strings.dart';
 import 'package:osmo_remote/features/remote/remote_contract.dart';
 import 'package:osmo_remote/features/remote/remote_presenter_impl.dart';
 import 'package:osmo_remote/features/remote/remote_state.dart';
@@ -9,12 +10,14 @@ import 'fakes/fakes.dart';
 void main() {
   late FakeCamera camera;
   late FakeNotifications notes;
+  late FakePresetNames names;
   late RemotePresenterImpl p;
 
   setUp(() async {
     camera = FakeCamera();
     notes = FakeNotifications();
-    p = RemotePresenterImpl(camera, FakeLocation(), notes);
+    names = FakePresetNames();
+    p = RemotePresenterImpl(camera, FakeLocation(), notes, names);
     await p.connect();
   });
 
@@ -49,8 +52,8 @@ void main() {
   });
 
   test('no view attached: alerts go to notifications, once per connection', () {
-    camera.statusCtl.add(status(battery: 12, remain: 300));
-    camera.statusCtl.add(status(battery: 11, remain: 290));
+    camera.statusCtl.add(status(battery: 12, mb: 3000));
+    camera.statusCtl.add(status(battery: 11, mb: 2900));
     expect(notes.alerts, ['Camera battery low', 'Camera card almost full']);
   });
 
@@ -75,7 +78,7 @@ void main() {
     expect(p.state.phase, Phase.asleep);
     expect(notes.shown, contains('Wake'));
 
-    final q = RemotePresenterImpl(camera, FakeLocation(), notes);
+    final q = RemotePresenterImpl(camera, FakeLocation(), notes, names);
     await q.connect();
     camera.dropCtl.add(null);
     expect(q.state.phase, Phase.idle);
@@ -94,26 +97,106 @@ void main() {
     expect(p.state.phase, Phase.ready);
   });
 
+  test('Photo mode reports 0 min left: no false card-full alert, tile shows free GB', () {
+    camera.statusCtl.add(status(remain: 0, mb: 48887));
+    expect(notes.alerts, isEmpty);
+    expect(p.state.cardLow, isFalse);
+    expect(p.state.cardLeft, '47.7 GB');
+  });
+
+  test('selecting a preset presses QS until the camera reports it, then stops', () async {
+    final cycle = [1, 2, 3];
+    var at = 0;
+    camera.statusCtl.add(status(user: 0));
+    // Like the camera: first press opens the QS menu on its first entry, each later press moves one on.
+    camera.onQuickSwitch = () => camera.statusCtl.add(status(user: cycle[at++ % cycle.length], next: 1));
+    await p.selectPreset(2);
+    expect(camera.sent, ['qs', 'qs']);
+    expect(p.state.currentPreset, 2);
+  });
+
+  test('preset the camera never reaches: gives up with a hint', () async {
+    final view = FakeView();
+    p.attachView(view);
+    camera.statusCtl.add(status(user: 1));
+    camera.onQuickSwitch = () => camera.statusCtl.add(status(user: 1 + camera.sent.length % 2, next: 1));
+    await p.selectPreset(4);
+    expect(camera.sent.length, 8);
+    expect(view.hints.single, contains('Custom 4'));
+  });
+
+  test('renamed preset shows in the status line and list, saved; empty name falls back', () async {
+    camera.statusCtl.add(status(user: 1));
+    await p.renamePreset(1, '  Ride ');
+    expect(p.state.statusLine, 'Ride · Ready');
+    expect(p.state.presets.first, 'Ride');
+    expect(names.saved['name1'], 'Ride');
+    await p.renamePreset(1, '');
+    expect(p.state.presets.first, 'C1 · 2.7K 60'); // back to the learned settings name
+    expect(names.saved.containsKey('name1'), isFalse);
+  });
+
+  test('presets name themselves from settings once applied; a staged QS pick is not learned', () {
+    camera.statusCtl.add(status(user: 2, eis: 4, next: 1)); // staged: settings still belong to the old mode
+    expect(p.state.presets[1], 'Custom 2');
+    camera.statusCtl.add(status(user: 2, eis: 4));
+    expect(p.state.presets[1], 'C2 · 2.7K 60 HB');
+    expect(p.state.statusLine, 'C2 · 2.7K 60 HB · Ready');
+    expect(names.saved['spec2'], '2.7K 60 HB');
+  });
+
+  test('details list follows the mode: video rows vs photo rows', () {
+    camera.statusCtl.add(status(eis: 1));
+    expect(p.state.details, contains((S.dStabilisation, 'RockSteady')));
+    camera.statusCtl.add(status(mode: 5));
+    expect(p.state.details.map((d) => d.$1), containsAll([S.dPhotoSize, S.dPhotosLeft]));
+    expect(p.state.details.map((d) => d.$1), isNot(contains(S.dFrameRate)));
+  });
+
+  test('record sends explicit start/stop from the camera state', () async {
+    camera.statusCtl.add(status());
+    await p.toggleRecord();
+    camera.statusCtl.add(status(recording: true));
+    await p.toggleRecord();
+    expect(camera.sent, ['rec on', 'rec off']);
+  });
+
+  test('asleep on a kept link: Wake asks for the power button; awake status after the grace period resumes', () async {
+    final view = FakeView();
+    p.attachView(view);
+    await p.sleep();
+    camera.statusCtl.add(status()); // in flight from before sleep: ignored
+    expect(p.state.phase, Phase.asleep);
+    await p.wake();
+    expect(view.hints, [S.pressPower]);
+    expect(camera.sent, ['sleep']);
+    await Future<void>.delayed(const Duration(seconds: 3));
+    camera.statusCtl.add(status(power: 3));
+    expect(p.state.phase, Phase.asleep);
+    camera.statusCtl.add(status());
+    expect(p.state.phase, Phase.ready);
+  });
+
   test('no camera: header stays short, full error goes to the message line', () async {
     final cam = FakeCamera()..nearby = null;
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakePresetNames());
     expect(q.state.message, isNull);
     await q.connect();
     expect(q.state.statusLine, 'Not connected');
-    expect(q.state.message, 'No camera found. Is it on, with Bluetooth enabled?');
+    expect(q.state.message, 'No camera found. Is it on, Bluetooth on, and DJI Mimo fully closed?');
     q.dispose();
   });
 
   test('unavailable buttons explain why instead of doing nothing', () async {
     final cam = FakeCamera();
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakePresetNames());
     final view = FakeView();
     q.attachView(view);
     await q.toggleRecord(); // not connected
     await q.connect();
     cam.statusCtl.add(status(recording: true));
     await q.switchMode(0x00);
-    await q.quickSwitch();
+    await q.selectPreset(2);
     await q.sleep();
     expect(view.hints, [
       'Connect the camera first',

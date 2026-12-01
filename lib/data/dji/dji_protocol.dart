@@ -104,8 +104,8 @@ List<int> connectRequest(int verifyData) => [
 
 List<int> connectAccept() => [..._u32(remoteDeviceId), 0, 0, 0, 0, 0];
 
-/// Short press of the camera's own Record button: toggles recording without tracking state.
-const recordKeyPress = [0x01, 0x01, 0x00, 0x00];
+/// Record start/stop (1D/03): explicit, so the app can't toggle the wrong way. In Photo mode, start takes a photo.
+List<int> recordControl(List<int> cameraId, {required bool start}) => [...cameraId, start ? 0 : 1, 0, 0, 0, 0];
 
 /// Short press of the QS button: cycles through the camera's quick-switch list (incl. custom modes).
 const quickSwitchKeyPress = [0x02, 0x01, 0x00, 0x00];
@@ -167,17 +167,25 @@ const quickModes = {
 };
 
 class CameraStatus {
-  final int mode, status, resolution, fpsIdx, recordSeconds, remainMb, remainSeconds, userMode, powerMode, battery;
+  final int mode, status, resolution, fpsIdx, eis, recordSeconds, photoRatio, timelapseTenths;
+  final int remainMb, remainPhotos, remainSeconds, userMode, powerMode, nextFlag, temp, battery;
+  // Field layout: DJI protocol_data_segment.md, "Camera Status Push" (1D02).
   CameraStatus(Uint8List p)
     : mode = p[0],
       status = p[1],
       resolution = p[2],
       fpsIdx = p[3],
+      eis = p[4],
       recordSeconds = ByteData.sublistView(p).getUint16(5, Endian.little),
+      photoRatio = p[8],
+      timelapseTenths = ByteData.sublistView(p).getUint16(11, Endian.little),
       remainMb = ByteData.sublistView(p).getUint32(15, Endian.little),
+      remainPhotos = ByteData.sublistView(p).getUint32(19, Endian.little),
       remainSeconds = ByteData.sublistView(p).getUint32(23, Endian.little),
       userMode = p[27],
       powerMode = p[28],
+      nextFlag = p[29],
+      temp = p[30],
       battery = p[37];
 
   static const _modes = {
@@ -202,9 +210,32 @@ class CameraStatus {
     109: '4K 9:16',
   };
   static const _fps = {1: 24, 2: 25, 3: 30, 4: 48, 5: 50, 6: 60, 10: 100, 7: 120, 19: 200, 8: 240};
+  static const _photoSize = {4: 'L', 3: 'M'};
+  static const _eis = {0: 'Off', 1: 'RockSteady', 2: 'HorizonSteady', 3: 'RockSteady+', 4: 'HorizonBalancing'};
+  static const _eisShort = {1: 'RS', 2: 'HS', 3: 'RS+', 4: 'HB'};
+  static const _temp = {0: 'Normal', 1: 'Warm, can record', 2: 'Hot, cannot record', 3: 'Overheating, shutting down'};
 
   bool get recording => status == 0x03 || status == 0x05;
+  // Free space, not minutes left: minutes are video-only and read 0 in other modes (false "card full").
+  bool get cardLow => remainMb < 4096;
   bool get photo => mode == 0x05;
-  String get modeName => userMode != 0 ? 'Custom $userMode' : _modes[mode] ?? 'Mode $mode';
-  String get videoFormat => '${_res[resolution] ?? '?'} ${_fps[fpsIdx] ?? '?'}fps';
+  String get modeName => userMode != 0 ? 'Custom $userMode' : baseModeName;
+  String get baseModeName => _modes[mode] ?? 'Mode $mode';
+  String get videoFormat => photo ? '$photoSize ${photoRatio == 1 ? '16:9' : '4:3'}' : '$resolutionName ${fpsName}fps';
+  String get resolutionName => _res[resolution] ?? '?';
+  String get fpsName => '${_fps[fpsIdx] ?? '?'}';
+  String get photoSize => _photoSize[resolution] ?? '?';
+  String get eisName => _eis[eis] ?? '?';
+  String get tempName => _temp[temp] ?? '?';
+  bool get timelapse => mode == 0x02 || mode == 0x0A;
+
+  /// Short settings label, e.g. "4K 30 HB" or "Slow-mo 1080p 240". Used to name custom presets.
+  String get spec {
+    final base = mode == 0x01 ? '' : '$baseModeName ';
+    final tag = !photo && eis != 0 ? ' ${_eisShort[eis] ?? ''}' : '';
+    return '$base${videoFormat.replaceAll('fps', '')}$tag'.trim();
+  }
+
+  /// False while the camera shows a quick-switch pick it hasn't applied yet (settings are stale then).
+  bool get settled => nextFlag == 0;
 }

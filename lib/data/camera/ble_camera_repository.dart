@@ -18,6 +18,7 @@ class BleCameraRepository implements CameraRepository {
   BluetoothCharacteristic? _write;
   List<int> _cameraId = defaultCameraId;
   int _seq = 0;
+  DateTime _lastFrame = DateTime.now();
 
   BluetoothDevice? _device;
 
@@ -71,6 +72,7 @@ class BleCameraRepository implements CameraRepository {
       final cameraAsk = _frames.stream
           .firstWhere((f) => f.cmdSet == 0x00 && f.cmdId == 0x19 && !f.isAck)
           .timeout(const Duration(seconds: 30));
+      cameraAsk.ignore(); // still awaited below; stops an unhandled timeout if an earlier step throws
       await _send(0x00, 0x19, cmdWaitResult, connectRequest(Random().nextInt(10000)));
       final ask = await cameraAsk;
       // verify_mode (offset 26) must be 2; verify_data (offset 27) 0 = allowed.
@@ -89,6 +91,7 @@ class BleCameraRepository implements CameraRepository {
   /// Broadcasts the wake packet for 2 s.
   @override
   Future<void> wake(String cameraId) async {
+    // DJI's wake broadcast. Needs a public advertiser address, which Android apps can't use, so it rarely works.
     final peripheral = FlutterBlePeripheral();
     await peripheral.requestPermission();
     await peripheral.start(
@@ -96,13 +99,15 @@ class BleCameraRepository implements CameraRepository {
         manufacturerId: wakeManufacturerId,
         manufacturerData: wakeManufacturerData(cameraId),
       ),
+      // Match the DJI remote: connectable (ADV_IND) and fast. The plugin default is non-connectable at ~1 packet/s.
+      androidSettings: const AndroidAdvertiseSettings(advertiseSettings: AdvertiseSettings(connectable: true)),
     );
     await Future<void>.delayed(const Duration(seconds: 2));
     await peripheral.stop();
   }
 
   @override
-  Future<void> toggleRecord() => _send(0x00, 0x11, cmdResponseOrNot, recordKeyPress);
+  Future<void> setRecording(bool on) => _send(0x1D, 0x03, cmdResponseOrNot, recordControl(_cameraId, start: on));
   @override
   Future<void> quickSwitch() => _send(0x00, 0x11, cmdResponseOrNot, quickSwitchKeyPress);
   @override
@@ -132,6 +137,10 @@ class BleCameraRepository implements CameraRepository {
   );
 
   void _onFrame(Frame f) {
+    // Silence then traffic = the camera woke (e.g. its power button) on the link we kept; it needs re-subscribing.
+    final now = DateTime.now();
+    if (now.difference(_lastFrame) > const Duration(seconds: 3)) _send(0x1D, 0x05, cmdNoResponse, subscribeStatus);
+    _lastFrame = now;
     if (f.cmdSet == 0x1D && f.cmdId == 0x02 && f.payload.length >= 38) _statuses.add(CameraStatus(f.payload));
     _frames.add(f);
   }
@@ -149,8 +158,8 @@ class BleCameraRepository implements CameraRepository {
     final w = _write;
     if (w == null) return;
     seq ??= _seq = (_seq + 1) & 0xFFFF;
-    // Same rule as the DJI demo: only "no response" frames go out without a write ack.
-    final noAck = (cmdType & 0x1F) == 0 && w.properties.writeWithoutResponse;
+    // DJI demo rule: only "no response" frames skip the write ack, but the 5 Pro's fff5 has no acked write at all.
+    final noAck = w.properties.writeWithoutResponse && ((cmdType & 0x1F) == 0 || !w.properties.write);
     await w.write(buildFrame(cmdSet, cmdId, cmdType, seq, payload), withoutResponse: noAck);
   }
 }

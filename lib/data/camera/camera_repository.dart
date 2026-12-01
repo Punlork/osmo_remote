@@ -15,6 +15,7 @@ class CameraException implements Exception {
 /// Model: talks to an Osmo Action camera. Cameras are identified by their Bluetooth address.
 abstract interface class CameraRepository {
   Stream<CameraStatus> get statuses;
+
   Stream<void> get disconnects;
   bool get isConnected;
 
@@ -27,7 +28,7 @@ abstract interface class CameraRepository {
   /// Sends the wake broadcast; works up to ~30 min after the camera went to sleep.
   Future<void> wake(String cameraId);
 
-  Future<void> toggleRecord();
+  Future<void> setRecording(bool on);
   Future<void> quickSwitch();
   Future<void> switchMode(int mode);
   Future<void> sleep();

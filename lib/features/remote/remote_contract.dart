@@ -33,7 +33,11 @@ abstract interface class RemotePresenter implements Listenable {
   Future<void> wake();
   Future<void> sleep();
   Future<void> toggleRecord();
-  Future<void> quickSwitch();
+  /// Steps the camera's quick-switch list until custom preset [preset] (1-based) is active.
+  Future<void> selectPreset(int preset);
+
+  /// Saves the user's own name for [preset]; empty resets it to "Custom N".
+  Future<void> renamePreset(int preset, String name);
   Future<void> switchMode(int mode);
 
   void dispose();

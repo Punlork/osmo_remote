@@ -17,6 +17,9 @@ class RemoteState {
     this.videoFormat = S.empty,
     this.keyLabel = S.rec,
     this.currentMode,
+    this.presets = const [],
+    this.currentPreset,
+    this.details = const [],
     this.message,
   });
 
@@ -26,6 +29,15 @@ class RemoteState {
 
   /// Selected quick mode, or null when a custom mode or nothing is active.
   final int? currentMode;
+
+  /// Display names of custom presets 1..n, in order.
+  final List<String> presets;
+
+  /// Active custom preset (1-based), or null when a built-in mode is active.
+  final int? currentPreset;
+
+  /// Everything the camera reports about its current mode, as label/value rows.
+  final List<(String, String)> details;
 
   /// Longer text below the key: connection steps and errors. Null when there is nothing to say.
   final String? message;

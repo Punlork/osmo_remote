@@ -8,22 +8,30 @@ import '../../data/camera/camera_repository.dart';
 import '../../data/dji/dji_protocol.dart';
 import '../../data/location/location_repository.dart';
 import '../../data/notification/notification_repository.dart';
+import '../../data/presets/preset_name_repository.dart';
 import 'remote_contract.dart';
 import 'remote_state.dart';
 
 /// Pure Dart: no widgets. Talks to the view only through [RemoteView] and [state].
 class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
-  RemotePresenterImpl(this._camera, this._location, this._notifications) {
+  RemotePresenterImpl(this._camera, this._location, this._notifications, this._presetNames) {
     _subs = [
       _camera.statuses.listen(_onStatus),
       _camera.disconnects.listen((_) => _onDisconnect()),
       _notifications.buttonPresses.listen(_onButton),
     ];
+    _presetNames.load().then((stored) {
+      _presets = {...stored, ..._presets}; // keep anything learned before the load finished
+      _emit();
+    });
   }
 
   final CameraRepository _camera;
   final LocationRepository _location;
   final NotificationRepository _notifications;
+  final PresetNameRepository _presetNames;
+  Map<String, String> _presets = {}; // 'nameN': user's name, 'specN': settings last seen on preset N
+  bool _switching = false;
   late final List<StreamSubscription> _subs;
   RemoteView? _view;
   Timer? _gpsTimer;
@@ -34,6 +42,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   String? _cameraId;
   bool _gpsOn = false, _locationOk = false, _warnedBattery = false, _warnedCard = false;
   String _lastNotification = '';
+  DateTime _asleepAt = DateTime(0);
 
   @override
   RemoteState state = const RemoteState();
@@ -58,7 +67,14 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   });
 
   @override
-  Future<void> wake() => _work(() async {
+  Future<void> wake() async {
+    // Still linked: the camera ignores commands while asleep and Android can't send DJI's wake broadcast,
+    // so the power button is the way; the app resumes on its own when status flows again.
+    if (_camera.isConnected) return _view?.showHint(S.pressPower);
+    await _wake();
+  }
+
+  Future<void> _wake() => _work(() async {
     final id = _cameraId;
     if (id == null) throw CameraException(CameraError.nothingToWake);
     _step(S.waking);
@@ -70,18 +86,65 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   @override
   Future<void> sleep() async {
     if (_blocked(whileRecording: S.stopToSleep)) return;
+    _goAsleep(); // first, so the link drop that sleep causes isn't reported as a lost connection
     await _guard(_camera.sleep);
-    _goAsleep();
   }
 
   @override
   Future<void> toggleRecord() async {
-    if (!_blocked()) await _guard(_camera.toggleRecord);
+    if (!_blocked()) await _guard(() => _camera.setRecording(!state.recording));
   }
 
   @override
-  Future<void> quickSwitch() async {
-    if (!_blocked(whileRecording: S.stopToChangeMode)) await _guard(_camera.quickSwitch);
+  Future<void> selectPreset(int preset) async {
+    if (_switching || _blocked(whileRecording: S.stopToChangeMode)) return;
+    // No BLE command selects a preset. The camera's QS key opens its quick-switch menu on the first entry, each
+    // press within ~1 s moves one entry on, and ~1.2 s without a press applies the pick. So keep pressing as soon
+    // as the camera shows each pick, and stop pressing once the pick is the preset we want.
+    _switching = true;
+    try {
+      for (var i = 0; i < _maxPresses; i++) {
+        final before = _status;
+        final shown = _camera.statuses.firstWhere(
+          (s) =>
+              !s.settled &&
+              (before == null || before.settled || s.userMode != before.userMode || s.mode != before.mode),
+        );
+        await _guard(_camera.quickSwitch);
+        try {
+          await shown.timeout(const Duration(seconds: 1));
+        } on TimeoutException {
+          // camera didn't show a pick for this press; press again
+        }
+        if (_phase != Phase.ready) return;
+        if (_status?.userMode == preset && !(_status?.settled ?? true)) break;
+      }
+    } finally {
+      _switching = false;
+    }
+    if (_status?.userMode != preset) _view?.showHint(S.presetNotReached(_presetName(preset)));
+  }
+
+  @override
+  Future<void> renamePreset(int preset, String name) async {
+    final n = name.trim();
+    n.isEmpty ? _presets.remove('name$preset') : _presets['name$preset'] = n;
+    _emit();
+    await _presetNames.save('name$preset', n);
+  }
+
+  // shortcut: assumes up to 5 custom presets and a quick-switch list under 8 entries (this camera's has 6); widen if more.
+  static const presetCount = 5, _maxPresses = 8;
+  String _presetName(int n) {
+    final spec = _presets['spec$n'];
+    return _presets['name$n'] ?? (spec == null ? S.preset(n) : S.presetWithSpec(n, spec));
+  }
+
+  /// Remembers each preset's settings once the camera has applied it, so presets name themselves.
+  void _learnPreset(CameraStatus s) {
+    if (s.userMode == 0 || !s.settled || _presets['spec${s.userMode}'] == s.spec) return;
+    _presets['spec${s.userMode}'] = s.spec;
+    _presetNames.save('spec${s.userMode}', s.spec);
   }
 
   @override
@@ -105,26 +168,31 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   // ---- Model events ----
   void _onStatus(CameraStatus s) {
     _status = s;
+    _learnPreset(s);
+    if (_phase == Phase.asleep) {
+      // Woken by its power button on the kept link. The grace period skips statuses still in flight from before sleep.
+      if (s.powerMode == 3 || DateTime.now().difference(_asleepAt) < const Duration(seconds: 3)) return;
+      _onReady();
+    }
     if (s.powerMode == 3 && _phase == Phase.ready) return _goAsleep();
     if (s.battery <= 15 && !_warnedBattery) {
       _warnedBattery = true;
       _alert(CameraAlert(AlertKind.battery, S.batteryLowTitle, S.batteryLowBody(s.battery)));
     }
-    if (s.remainSeconds < 600 && !_warnedCard) {
+    if (s.cardLow && !_warnedCard) {
       _warnedCard = true;
-      _alert(CameraAlert(AlertKind.card, S.cardLowTitle, S.cardLowBody(formatDuration(s.remainSeconds))));
+      _alert(CameraAlert(AlertKind.card, S.cardLowTitle, S.cardLowBody(_cardLeft(s))));
     }
     _emit();
   }
 
   void _onDisconnect() {
-    if (_phase == Phase.asleep || _phase == Phase.working) return; // sleep drops the link; _work reports failures
-    final wasReady = _phase == Phase.ready;
+    if (_phase != Phase.ready) return; // sleep drops the link; _work reports failures; idle has nothing to lose
     _stopGps();
     _phase = Phase.idle;
     _note = S.connectionLost;
     _status = null;
-    if (wasReady) _alert(const CameraAlert(AlertKind.disconnected, S.disconnectedTitle, S.disconnectedBody));
+    _alert(const CameraAlert(AlertKind.disconnected, S.disconnectedTitle, S.disconnectedBody));
     _emit();
   }
 
@@ -158,6 +226,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   void _goAsleep() {
     _stopGps();
+    _asleepAt = DateTime.now();
     _phase = Phase.asleep;
     _emit();
   }
@@ -184,7 +253,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       statusLine: recording
           ? S.recording
           : switch (_phase) {
-              Phase.ready => S.ready(s?.modeName ?? S.camera),
+              Phase.ready => S.ready(s == null ? S.camera : (s.userMode != 0 ? _presetName(s.userMode) : s.modeName)),
               Phase.asleep => S.asleep,
               Phase.working => S.connecting,
               Phase.idle => S.notConnected,
@@ -195,11 +264,14 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       gpsOn: _gpsOn,
       battery: s == null ? S.empty : '${s.battery}%',
       batteryLow: s != null && s.battery <= 15,
-      cardLeft: s == null ? S.empty : formatDuration(s.remainSeconds),
-      cardLow: s != null && s.remainSeconds < 600,
+      cardLeft: s == null ? S.empty : _cardLeft(s),
+      cardLow: s?.cardLow ?? false,
       videoFormat: s?.videoFormat.replaceAll('fps', '') ?? S.empty,
       keyLabel: recording ? formatClock(s!.recordSeconds) : (photo ? S.photo : S.rec),
       currentMode: s == null || s.userMode != 0 ? null : s.mode,
+      presets: [for (var n = 1; n <= presetCount; n++) _presetName(n)],
+      currentPreset: s == null || s.userMode == 0 ? null : s.userMode,
+      details: s == null ? const [] : _details(s),
     );
   }
 
@@ -211,6 +283,27 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   }
 
   // ---- Helpers ----
+  List<(String, String)> _details(CameraStatus s) => [
+    (S.dMode, s.baseModeName),
+    (S.dPreset, s.userMode == 0 ? S.none : _presetName(s.userMode)),
+    if (s.photo) ...[
+      (S.dPhotoSize, s.videoFormat),
+      (S.dPhotosLeft, '${s.remainPhotos}'),
+    ] else ...[
+      (S.dResolution, s.resolutionName),
+      (S.dFrameRate, '${s.fpsName} fps'),
+      (S.dStabilisation, s.eisName),
+      (S.dVideoLeft, formatDuration(s.remainSeconds)),
+    ],
+    if (s.timelapse) (S.dInterval, '${s.timelapseTenths / 10} s'),
+    (S.dCardFree, '${(s.remainMb / 1024).toStringAsFixed(1)} GB'),
+    (S.battery, '${s.battery}%'),
+    (S.dTemperature, s.tempName),
+  ];
+
+  static String _cardLeft(CameraStatus s) =>
+      s.remainSeconds > 0 ? formatDuration(s.remainSeconds) : '${(s.remainMb / 1024).toStringAsFixed(1)} GB';
+
   void _alert(CameraAlert a) =>
       (_view?.isActive ?? false) ? _view!.showAlert(a) : _notifications.alert(a.kind.index + 1, a.title, a.body);
 

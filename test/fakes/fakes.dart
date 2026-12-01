@@ -6,6 +6,7 @@ import 'package:osmo_remote/data/dji/dji_protocol.dart';
 import 'package:osmo_remote/data/location/gps_fix.dart';
 import 'package:osmo_remote/data/location/location_repository.dart';
 import 'package:osmo_remote/data/notification/notification_repository.dart';
+import 'package:osmo_remote/data/presets/preset_name_repository.dart';
 import 'package:osmo_remote/features/remote/remote_contract.dart';
 
 class FakeCamera implements CameraRepository {
@@ -28,9 +29,13 @@ class FakeCamera implements CameraRepository {
   @override
   Future<void> wake(String cameraId) async => sent.add('wake');
   @override
-  Future<void> toggleRecord() async => sent.add('rec');
+  Future<void> setRecording(bool on) async => sent.add(on ? 'rec on' : 'rec off');
+  void Function()? onQuickSwitch;
   @override
-  Future<void> quickSwitch() async => sent.add('qs');
+  Future<void> quickSwitch() async {
+    sent.add('qs');
+    onQuickSwitch?.call();
+  }
   @override
   Future<void> switchMode(int mode) async => sent.add('mode $mode');
   @override
@@ -39,6 +44,14 @@ class FakeCamera implements CameraRepository {
   Future<void> pushGps(GpsFix fix) async {}
   @override
   Future<void> disconnect() async {}
+}
+
+class FakePresetNames implements PresetNameRepository {
+  final saved = <String, String>{};
+  @override
+  Future<Map<String, String>> load() async => {...saved};
+  @override
+  Future<void> save(String key, String value) async => value.isEmpty ? saved.remove(key) : saved[key] = value;
 }
 
 class FakeLocation implements LocationRepository {
@@ -82,15 +95,20 @@ class FakeView implements RemoteView {
   void showHint(String text) => hints.add(text);
 }
 
-CameraStatus status({int battery = 80, bool recording = false, int seconds = 0, int remain = 6120}) {
+CameraStatus status({int battery = 80, bool recording = false, int seconds = 0, int remain = 6120, int mb = 48000, int power = 0, int user = 0, int mode = 1, int eis = 0, int next = 0}) {
   final p = Uint8List(38);
   final b = ByteData.sublistView(p);
-  p[0] = 1;
+  p[0] = mode;
+  p[4] = eis;
+  p[29] = next;
   p[1] = recording ? 3 : 1;
   p[2] = 45;
   p[3] = 6;
   b.setUint16(5, seconds, Endian.little);
+  b.setUint32(15, mb, Endian.little);
   b.setUint32(23, remain, Endian.little);
+  p[27] = user;
+  p[28] = power;
   p[37] = battery;
   return CameraStatus(p);
 }

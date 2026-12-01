@@ -21,16 +21,25 @@ class Gauges extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: c.hairline),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            _Gauge(S.battery, p.battery, low: p.batteryLow),
-            VerticalDivider(width: 1, color: c.hairline),
-            _Gauge(S.cardLeft, p.cardLeft, low: p.cardLow),
-            VerticalDivider(width: 1, color: c.hairline),
-            _Gauge(S.format, p.videoFormat),
+      child: Column(
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                _Gauge(S.battery, p.battery, low: p.batteryLow),
+                VerticalDivider(width: 1, color: c.hairline),
+                _Gauge(S.cardLeft, p.cardLeft, low: p.cardLow),
+                VerticalDivider(width: 1, color: c.hairline),
+                _Gauge(S.format, p.videoFormat),
+              ],
+            ),
+          ),
+          // The card opens the details sheet; say so, since a card doesn't look tappable.
+          if (p.details.isNotEmpty) ...[
+            const SizedBox(height: Space.sm),
+            Text(S.detailsHint, style: AppText.label.copyWith(color: c.secondary)),
           ],
-        ),
+        ],
       ),
     );
   }

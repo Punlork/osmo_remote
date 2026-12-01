@@ -15,9 +15,10 @@ abstract final class S {
   static const connecting = 'Connecting';
   static const pairing = 'Pairing, confirm on the camera if asked';
   static const waking = 'Waking camera';
-  static const noCamera = 'No camera found. Is it on, with Bluetooth enabled?';
+  static const noCamera = 'No camera found. Is it on, Bluetooth on, and DJI Mimo fully closed?';
   static const nothingToWake = 'No camera to wake. Connect first';
-  static const wakeFailed = 'Camera did not wake. Press its power button, then connect';
+  static const wakeFailed = 'Camera did not wake. Press its power button, then tap Wake';
+  static const pressPower = 'Press the camera\'s power button. The app picks up by itself';
   static const rejected = 'Camera rejected the connection';
   static String connectFailed(Object e) => 'Connection failed: $e';
 
@@ -36,7 +37,31 @@ abstract final class S {
   // Buttons
   static const connectCamera = 'Connect camera';
   static const wakeCamera = 'Wake camera';
-  static const quickSwitch = 'Quick switch';
+  static const presets = 'Presets';
+  static String preset(int n) => 'Custom $n';
+  static String presetWithSpec(int n, String spec) => 'C$n · $spec';
+  static const details = 'Camera details';
+  static const detailsHint = 'Details ›';
+  static const none = 'None';
+  static const dMode = 'Mode';
+  static const dPreset = 'Preset';
+  static const dResolution = 'Resolution';
+  static const dFrameRate = 'Frame rate';
+  static const dStabilisation = 'Stabilisation';
+  static const dPhotoSize = 'Photo size';
+  static const dPhotosLeft = 'Photos left';
+  static const dVideoLeft = 'Video left';
+  static const dInterval = 'Interval';
+  static const dCardFree = 'Card free';
+  static const dTemperature = 'Temperature';
+  static const renamePreset = 'Rename preset';
+  static const presetNameHint = 'Name, or empty for the default';
+  static const save = 'Save';
+  static const cancel = 'Cancel';
+  static const presetsNote =
+      'Switching steps through the camera\'s quick-switch list. Presets name themselves from their settings once used; '
+      'tap the pencil to set your own. Names stay on this phone.';
+  static String presetNotReached(String name) => 'Could not reach $name. Is it in the camera\'s quick-switch list?';
   static const sleep = 'Sleep';
   static const wake = 'Wake';
   static const record = 'Record';
@@ -63,13 +88,13 @@ abstract final class S {
   static const batteryLowTitle = 'Camera battery low';
   static String batteryLowBody(int percent) => '$percent% left';
   static const cardLowTitle = 'Camera card almost full';
-  static String cardLowBody(String left) => '$left of recording left';
+  static String cardLowBody(String left) => 'Only $left left on the card';
   static const disconnectedTitle = 'Camera disconnected';
   static const disconnectedBody = 'Tap Reconnect when it is back in range';
 
   // Persistent notification
   static String recordingFor(String clock) => 'Recording $clock';
-  static const wakeHint = 'Tap Wake within 30 min of sleeping';
+  static const wakeHint = 'Press the camera\'s power button to wake it';
   static String summary(String battery, String card, bool gps) =>
       'Battery $battery · Card $card · GPS ${gps ? 'on' : 'off'}';
   static const serviceChannel = 'Camera connection';

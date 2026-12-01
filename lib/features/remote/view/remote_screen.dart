@@ -9,9 +9,11 @@ import '../../../core/widgets/press_scale.dart';
 import '../remote_contract.dart';
 import '../remote_state.dart';
 import 'widgets/alert_sheet.dart';
+import 'widgets/details_sheet.dart';
 import 'widgets/gauges.dart';
 import 'widgets/header.dart';
 import 'widgets/mode_bar.dart';
+import 'widgets/preset_sheet.dart';
 import 'widgets/record_key.dart';
 
 /// Passive view: renders [RemotePresenter.state], forwards taps, and implements [RemoteView].
@@ -81,7 +83,10 @@ class _RemoteScreenState extends State<RemoteScreen> implements RemoteView {
               children: [
                 Header(state: s, theme: widget.theme),
                 const SizedBox(height: Space.xxl),
-                Gauges(state: s),
+                GestureDetector(
+                  onTap: s.details.isEmpty ? null : () => showDetailsSheet(context, presenter),
+                  child: Gauges(state: s),
+                ),
                 const SizedBox(height: Space.lg),
                 ModeBar(state: s, onSelect: presenter.switchMode),
                 Expanded(
@@ -147,10 +152,10 @@ class _Actions extends StatelessWidget {
           Expanded(
             child: PressScale(
               child: OutlinedButton.icon(
-                onPressed: presenter.quickSwitch,
+                onPressed: () => showPresetSheet(context, presenter),
                 style: secondary(available: state.canSwitchMode),
-                icon: const Icon(Icons.swap_horiz_outlined, size: Sizes.icon),
-                label: const Text(S.quickSwitch),
+                icon: const Icon(Icons.tune_outlined, size: Sizes.icon),
+                label: Text(state.currentPreset == null ? S.presets : state.presets[state.currentPreset! - 1]),
               ),
             ),
           ),
