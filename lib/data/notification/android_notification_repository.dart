@@ -43,7 +43,15 @@ class AndroidNotificationRepository implements NotificationRepository {
     if (await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
       await FlutterForegroundTask.requestNotificationPermission();
     }
+    // Battery optimisation can kill the app mid-ride (aggressive on Honor/Xiaomi etc.). Ask once per launch, so a
+    // "Deny" isn't nagged on every reconnect.
+    if (!_askedBattery && !await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
+      _askedBattery = true;
+      await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+    }
   }
+
+  static bool _askedBattery = false;
 
   @override
   Future<void> show(String title, String text, Map<String, String> buttons, {required bool withLocation}) async {
