@@ -72,6 +72,9 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   Future<void> connect() => _work(() async {
     await _notifications.requestPermission();
     _locationOk = await _location.requestPermission();
+    // Link still up (e.g. the screen fell back to Connect while the camera kept talking): a connected camera
+    // doesn't advertise, so a scan would find nothing. Pick the live link back up instead.
+    if (_camera.isConnected) return _onReady();
     _step(S.searching);
     final id = await _camera.find();
     if (id == null) throw CameraException(CameraError.notFound);

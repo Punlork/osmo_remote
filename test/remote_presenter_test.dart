@@ -264,6 +264,16 @@ void main() {
     expect(p.state.phase, Phase.ready);
   });
 
+  test('Connect while the link is still up resumes it instead of scanning', () async {
+    final cam = FakeCamera()
+      ..connected = true
+      ..nearby = null; // a connected camera doesn't advertise
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
+    await q.connect();
+    expect(q.state.phase, Phase.ready);
+    q.dispose();
+  });
+
   test('no camera: header stays short, full error goes to the message line', () async {
     final cam = FakeCamera()..nearby = null;
     final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
