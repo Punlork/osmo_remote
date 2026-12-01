@@ -36,6 +36,7 @@ abstract final class S {
 
   // Buttons
   static const connectCamera = 'Connect camera';
+  static const reconnect = 'Reconnect';
   static const presets = 'Presets';
   static const findPresets = 'Find presets';
   static const findingPresets = 'Checking the camera…';

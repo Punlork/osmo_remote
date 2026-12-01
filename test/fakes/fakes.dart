@@ -50,7 +50,10 @@ class FakeCamera implements CameraRepository {
   @override
   Future<void> pushGps(GpsFix fix) async => sent.add('gps');
   @override
-  Future<void> disconnect() async {}
+  Future<void> disconnect() async {
+    sent.add('disconnect');
+    connected = false;
+  }
 }
 
 class FakeSettings implements SettingsRepository {

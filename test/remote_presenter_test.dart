@@ -274,6 +274,15 @@ void main() {
     q.dispose();
   });
 
+  test('asleep and not waking: Reconnect drops the stale link and connects fresh', () async {
+    await p.sleep();
+    expect(camera.connected, isTrue); // link kept while asleep
+    await p.connect();
+    expect(camera.sent, ['sleep', 'disconnect']);
+    expect(p.state.phase, Phase.ready);
+    expect(notes.alerts, isEmpty); // our own drop, not a lost camera
+  });
+
   test('no camera: header stays short, full error goes to the message line', () async {
     final cam = FakeCamera()..nearby = null;
     final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());

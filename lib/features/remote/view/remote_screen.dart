@@ -172,16 +172,20 @@ class _Actions extends StatelessWidget {
       );
     }
     if (state.asleep) {
-      // Nothing to tap: only the camera's power button wakes it, and the app picks up on its own.
-      return SizedBox(
-        height: Sizes.button,
-        child: Center(
-          child: Text(
+      // The camera's power button wakes it and the app picks up on its own; Reconnect is the way out if it
+      // doesn't (camera shut down fully, or the kept link went stale).
+      return Column(
+        children: [
+          Text(
             S.pressPower,
             textAlign: TextAlign.center,
             style: AppText.body.copyWith(color: c.secondary),
           ),
-        ),
+          const SizedBox(height: Space.md),
+          PressScale(
+            child: OutlinedButton(onPressed: presenter.connect, style: secondary(), child: const Text(S.reconnect)),
+          ),
+        ],
       );
     }
     return PressScale(
