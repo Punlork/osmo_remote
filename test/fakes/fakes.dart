@@ -107,12 +107,14 @@ CameraStatus status({
   int mode = 1,
   int eis = 0,
   int next = 0,
+  int temp = 0,
 }) {
   final p = Uint8List(38);
   final b = ByteData.sublistView(p);
   p[0] = mode;
   p[4] = eis;
   p[29] = next;
+  p[30] = temp;
   p[1] = recording ? 3 : 1;
   p[2] = 45;
   p[3] = 6;

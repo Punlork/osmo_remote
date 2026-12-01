@@ -37,7 +37,10 @@ class Gauges extends StatelessWidget {
           // The card opens the details sheet; say so, since a card doesn't look tappable.
           if (p.details.isNotEmpty) ...[
             const SizedBox(height: Space.sm),
-            Text(S.detailsHint, style: AppText.label.copyWith(color: c.secondary)),
+            Text(
+              p.heat == null ? S.detailsHint : '${p.heat} · ${S.detailsHint}',
+              style: AppText.label.copyWith(color: p.heat == null ? c.secondary : c.low),
+            ),
           ],
         ],
       ),

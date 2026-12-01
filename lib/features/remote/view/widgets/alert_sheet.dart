@@ -29,6 +29,7 @@ Future<void> showAlertSheet(BuildContext context, CameraAlert alert, {VoidCallba
                   switch (alert.kind) {
                     AlertKind.battery => Icons.battery_alert_outlined,
                     AlertKind.card => Icons.sd_card_alert_outlined,
+                    AlertKind.heat => Icons.thermostat_outlined,
                     AlertKind.disconnected => Icons.bluetooth_disabled_outlined,
                   },
                   size: Sizes.icon,

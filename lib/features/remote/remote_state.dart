@@ -13,6 +13,7 @@ class RemoteState {
     this.gpsEnabled = true,
     this.battery = S.empty,
     this.batteryLow = false,
+    this.heat,
     this.cardLeft = S.empty,
     this.cardLow = false,
     this.videoFormat = S.empty,
@@ -28,6 +29,9 @@ class RemoteState {
   final Phase phase;
   final String statusLine, battery, cardLeft, videoFormat, keyLabel;
   final bool recording, photoMode, gpsOn, gpsEnabled, batteryLow, cardLow;
+
+  /// Camera heat warning ("Warm", ...), or null at normal temperature.
+  final String? heat;
 
   /// Selected quick mode, or null when a custom mode or nothing is active.
   final int? currentMode;

@@ -87,6 +87,12 @@ abstract final class S {
   static const themeDark = 'Theme: dark';
 
   // Alerts
+  static String heatTitle(String heat) => 'Camera: ${heat.toLowerCase()}';
+  static String heatBody(int level) => switch (level) {
+    1 => 'Still recording. Give it shade or airflow, or switch to a lighter preset (e.g. 4K 30).',
+    2 => 'It can\'t record until it cools. Stop, and keep it out of the sun.',
+    _ => 'It will shut down to cool. Footage so far is saved.',
+  };
   static const batteryLowTitle = 'Camera battery low';
   static String batteryLowBody(int percent) => '$percent% left';
   static const cardLowTitle = 'Camera card almost full';
@@ -97,8 +103,8 @@ abstract final class S {
   // Persistent notification
   static String recordingFor(String clock) => 'Recording $clock';
   static const wakeHint = 'Press the camera\'s power button to wake it';
-  static String summary(String battery, String card, bool gps) =>
-      'Battery $battery · Card $card · GPS ${gps ? 'on' : 'off'}';
+  static String summary(String battery, String card, bool gps, [String? heat]) =>
+      'Battery $battery · Card $card · GPS ${gps ? 'on' : 'off'}${heat == null ? '' : ' · $heat'}';
   static const serviceChannel = 'Camera connection';
   static const serviceChannelInfo = 'Shows recording state and controls while the camera is connected';
   static const alertChannel = 'Camera alerts';

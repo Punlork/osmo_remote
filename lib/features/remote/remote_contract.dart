@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'remote_state.dart';
 
-enum AlertKind { battery, card, disconnected }
+enum AlertKind { battery, card, heat, disconnected }
 
 class CameraAlert {
   const CameraAlert(this.kind, this.title, this.body);

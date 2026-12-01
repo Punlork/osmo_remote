@@ -52,6 +52,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   CameraStatus? _status;
   CameraStatus? _applied; // last status outside an open QS menu, whose settings are real
   bool _gpsOn = false, _locationOk = false, _warnedBattery = false, _warnedCard = false;
+  int _warnedHeat = 0; // highest heat level already alerted; back to 0 once the camera cools
   String _lastNotification = '';
   DateTime _asleepAt = DateTime(0);
 
@@ -210,6 +211,11 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       _warnedBattery = true;
       _alert(CameraAlert(AlertKind.battery, S.batteryLowTitle, S.batteryLowBody(s.battery)));
     }
+    if (s.temp == 0) _warnedHeat = 0;
+    if (s.temp > _warnedHeat) {
+      _warnedHeat = s.temp;
+      _alert(CameraAlert(AlertKind.heat, S.heatTitle(s.heat!), S.heatBody(s.temp)));
+    }
     if (s.cardLow && !_warnedCard) {
       _warnedCard = true;
       _alert(CameraAlert(AlertKind.card, S.cardLowTitle, S.cardLowBody(_cardLeft(s))));
@@ -249,6 +255,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   void _onReady() {
     _phase = Phase.ready;
     _warnedBattery = _warnedCard = false;
+    _warnedHeat = 0;
     if (_gpsWanted) _startGps();
   }
 
@@ -323,6 +330,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       gpsEnabled: _gpsWanted,
       battery: s == null ? S.empty : '${s.battery}%',
       batteryLow: s != null && s.battery <= 15,
+      heat: ready ? s?.heat : null,
       cardLeft: s == null ? S.empty : _cardLeft(s),
       cardLow: s?.cardLow ?? false,
       videoFormat: s == null ? S.empty : (_applied ?? s).videoFormat.replaceAll('fps', ''),
@@ -405,7 +413,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       return;
     }
     final title = st.recording ? S.recordingFor(st.keyLabel) : (st.asleep ? S.asleep : st.statusLine);
-    final text = st.asleep ? S.wakeHint : S.summary(st.battery, st.cardLeft, st.gpsOn);
+    final text = st.asleep ? S.wakeHint : S.summary(st.battery, st.cardLeft, st.gpsOn, st.heat);
     final buttons = st.asleep
         ? const <String, String>{} // the camera wakes from its own power button
         : {'rec': st.recording ? S.stop : (st.photoMode ? S.photo : S.record), 'sleep': S.sleep};

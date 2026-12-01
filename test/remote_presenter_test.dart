@@ -197,6 +197,20 @@ void main() {
     expect(names.saved.containsKey('gps_off'), isFalse);
   });
 
+  test('heat: alert once per level as it rises, again after cooling; shown in notification and state', () {
+    camera.statusCtl.add(status(temp: 1));
+    camera.statusCtl.add(status(temp: 1));
+    expect(notes.alerts, ['Camera: warm']);
+    expect(p.state.heat, 'Warm');
+    expect(notes.shown, endsWith('GPS off · Warm | Record,Sleep'));
+    camera.statusCtl.add(status(temp: 2));
+    expect(notes.alerts, ['Camera: warm', 'Camera: too hot to record']);
+    camera.statusCtl.add(status());
+    expect(p.state.heat, isNull);
+    camera.statusCtl.add(status(temp: 1));
+    expect(notes.alerts.length, 3);
+  });
+
   test('only presets the camera has shown are listed', () {
     expect(p.state.presets, isEmpty);
     camera.statusCtl.add(status(user: 3));
