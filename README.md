@@ -40,7 +40,7 @@ python3 tool/make_icon.py && dart run flutter_launcher_icons && dart run flutter
 
 ## Release
 
-Push a version tag and GitHub Actions builds a signed APK onto the Releases page:
+Push a version tag and GitHub Actions builds a signed **arm64** APK (`osmo-remote-<tag>-arm64.apk`, ~19 MB) onto the Releases page. It targets 64-bit Android only; for an old 32-bit phone build locally with `flutter build apk --split-per-abi`.
 
 ```sh
 git tag v1.1.0 && git push origin v1.1.0

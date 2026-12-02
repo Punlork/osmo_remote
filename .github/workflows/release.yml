@@ -59,10 +59,15 @@ jobs:
       - name: Build APK
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          flutter build apk --release --build-name "$VERSION" --build-number "${{ github.run_number }}"
-          mv build/app/outputs/flutter-apk/app-release.apk "osmo-remote-$GITHUB_REF_NAME.apk"
+          # arm64 only: every 64-bit Android phone since ~2017. A universal APK carries three copies (53 MB vs 19 MB).
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --build-name "$VERSION" --build-number "${{ github.run_number }}"
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "osmo-remote-$GITHUB_REF_NAME-arm64.apk"
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: osmo-remote-${{ github.ref_name }}.apk
+          files: osmo-remote-${{ github.ref_name }}-arm64.apk
           generate_release_notes: true
+          body: |
+            **Install:** `osmo-remote-${{ github.ref_name }}-arm64.apk`, built for arm64 (64-bit) Android, which covers almost every phone and tablet since about 2017.
+            Old 32-bit-only phones aren't supported by this APK.
