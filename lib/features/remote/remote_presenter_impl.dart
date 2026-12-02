@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/utils/format.dart';
@@ -8,13 +9,16 @@ import '../../data/camera/camera_repository.dart';
 import '../../data/dji/dji_protocol.dart';
 import '../../data/location/location_repository.dart';
 import '../../data/notification/notification_repository.dart';
+import '../../data/ride/ride.dart';
+import '../../data/ride/ride_repository.dart';
 import '../../data/settings/settings_repository.dart';
 import 'remote_contract.dart';
 import 'remote_state.dart';
+import 'ride_tracker.dart';
 
 /// Pure Dart: no widgets. Talks to the view only through [RemoteView] and [state].
 class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
-  RemotePresenterImpl(this._camera, this._location, this._notifications, this._settings) {
+  RemotePresenterImpl(this._camera, this._location, this._notifications, this._settings, this._rides) {
     _subs = [
       _camera.statuses.listen(_onStatus),
       _camera.disconnects.listen((_) => _onDisconnect()),
@@ -38,6 +42,10 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   final LocationRepository _location;
   final NotificationRepository _notifications;
   final SettingsRepository _settings;
+  final RideRepository _rides;
+  final _ride = RideTracker();
+  Timer? _rideTimer;
+  Ride? _pendingSummary; // ended while the screen was away; shown when it comes back
   Map<String, String> _stored = {}; // settings: 'preset_nameN', 'preset_specN', 'preset_seen', 'gps_off'
   bool _gpsWanted = true;
   DateTime? _lastFix;
@@ -195,6 +203,60 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
   }
 
   @override
+  Future<void> mark() async {
+    if (!_ride.active && _blocked()) return; // a new ride needs the camera; a running one can be marked any time
+    final m = _ride.mark(clock.now(), _location.freshFix);
+    _armRide();
+    _emit();
+    _view?.showHint(S.markSaved(m.n, formatTime(m.time, seconds: true)));
+  }
+
+  @override
+  Future<void> endRide() async {
+    if (_ride.active) await _finishRide(clock.now());
+  }
+
+  @override
+  void viewResumed() {
+    final r = _pendingSummary;
+    if (r == null || !(_view?.isActive ?? false)) return;
+    _pendingSummary = null;
+    _view!.showRideSummary(r);
+  }
+
+  /// Once a minute while riding: end an idle ride, else refresh the strip and save progress (survives the app dying).
+  void _armRide() => _rideTimer ??= Timer.periodic(const Duration(minutes: 1), (_) {
+    final now = clock.now();
+    if (_ride.idle(now)) {
+      _finishRide(_ride.lastActive);
+      return;
+    }
+    _emit();
+    _save(_ride.ride!);
+  });
+
+  Future<void> _finishRide(DateTime at) async {
+    final r = _ride.end(at);
+    _rideTimer?.cancel();
+    _rideTimer = null;
+    _emit();
+    await _save(r);
+    if (_view?.isActive ?? false) return _view!.showRideSummary(r);
+    _pendingSummary = r;
+    await _notifications.alert(_rideEndedAlert, S.rideEndedTitle, S.rideEndedBody(formatKm(r.distanceM), r.marks.length));
+  }
+
+  static final _rideEndedAlert = AlertKind.values.length + 1; // after the camera alerts' ids
+
+  Future<void> _save(Ride r) async {
+    try {
+      await _rides.save(r);
+    } catch (_) {
+      _view?.showHint(S.rideNotSaved); // keep riding; the next minute's save tries again
+    }
+  }
+
+  @override
   Future<void> switchMode(int mode) async {
     if (!_blocked(whileRecording: S.stopToChangeMode)) await _guard(() => _camera.switchMode(mode));
   }
@@ -217,6 +279,8 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     _status = s;
     if (s.settled) _applied = s;
     _learnPreset(s);
+    _ride.status(s, clock.now());
+    if (_ride.active) _armRide();
     if (_phase == Phase.asleep) {
       // Woken by its power button on the kept link. The grace period skips statuses still in flight from before sleep.
       if (s.powerMode == 3 || DateTime.now().difference(_asleepAt) < const Duration(seconds: 3)) return;
@@ -282,6 +346,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   void _onButton(String id) => switch (id) {
     'rec' => toggleRecord(),
+    'mark' => mark(),
     'sleep' => sleep(),
     _ => null,
   };
@@ -309,6 +374,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       if (fix != null && fix.time != _lastFix) {
         _lastFix = fix.time;
         _guard(() => _camera.pushGps(fix));
+        _ride.fix(fix, clock.now());
       }
       // Watchdog: no fix for a while (Android paused location, or the stream went silent) -> resubscribe, so GPS
       // comes back by itself once location is allowed again, e.g. when the app is reopened.
@@ -360,6 +426,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     final ready = _phase == Phase.ready;
     final recording = ready && (s?.recording ?? false);
     final photo = s?.photo ?? false;
+    final ride = _ride.ride;
     return RemoteState(
       phase: _phase,
       statusLine: recording
@@ -387,6 +454,14 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       findingPresets: _switching,
       currentPreset: s == null || s.userMode == 0 ? null : s.userMode,
       details: s == null ? const [] : _details(_applied ?? s),
+      rideLine: ride == null
+          ? null
+          : S.rideLine(
+              formatDuration(clock.now().difference(ride.start).inSeconds),
+              formatKm(ride.distanceM),
+              ride.marks.length,
+            ),
+      rideSince: ride == null ? null : S.rideSince(formatTime(ride.start)),
     );
   }
 
@@ -459,7 +534,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
         : S.summary(st.battery, st.cardLeft, st.gpsOn, st.heat);
     final buttons = st.asleep || st.working
         ? const <String, String>{} // the camera wakes from its own power button
-        : {'rec': st.recording ? S.stop : (st.photoMode ? S.photo : S.record), 'sleep': S.sleep};
+        : {'mark': S.mark, 'rec': st.recording ? S.stop : (st.photoMode ? S.photo : S.record), 'sleep': S.sleep};
     final key = '$title|$text|$buttons';
     if (key == _lastNotification) return;
     _lastNotification = key;
@@ -473,6 +548,8 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       s.cancel();
     }
     _stopGps();
+    _rideTimer?.cancel();
+    if (_ride.active) _rides.save(_ride.end(clock.now()));
     _view = null;
     _camera.disconnect();
     _notifications.hide();

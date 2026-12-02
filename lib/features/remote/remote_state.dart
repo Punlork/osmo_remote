@@ -24,6 +24,8 @@ class RemoteState {
     this.findingPresets = false,
     this.details = const [],
     this.message,
+    this.rideLine,
+    this.rideSince,
   });
 
   final Phase phase;
@@ -51,8 +53,12 @@ class RemoteState {
   /// Longer text below the key: connection steps and errors. Null when there is nothing to say.
   final String? message;
 
+  /// Ride strip, e.g. "42 min · 12.4 km · 2 marks" and "Ride since 2:05 PM". Null when no ride is running.
+  final String? rideLine, rideSince;
+
   bool get connected => phase == Phase.ready;
   bool get working => phase == Phase.working;
   bool get asleep => phase == Phase.asleep;
   bool get canSwitchMode => connected && !recording;
+  bool get riding => rideLine != null;
 }

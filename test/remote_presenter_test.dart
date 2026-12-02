@@ -20,7 +20,7 @@ void main() {
     notes = FakeNotifications();
     names = FakeSettings();
     location = FakeLocation();
-    p = RemotePresenterImpl(camera, location, notes, names);
+    p = RemotePresenterImpl(camera, location, notes, names, FakeRides());
     await p.connect();
   });
 
@@ -40,7 +40,7 @@ void main() {
     expect(p.state.battery, '80%');
     expect(p.state.cardLeft, '1h 42m');
     expect(p.state.videoFormat, '2.7K 60');
-    expect(notes.shown, 'Video · Ready | Battery 80% · Card 1h 42m · GPS off | Record,Sleep');
+    expect(notes.shown, 'Video · Ready | Battery 80% · Card 1h 42m · GPS off | Mark,Record,Sleep');
   });
 
   test('recording shows timer and Stop button, blocks mode switch', () async {
@@ -49,7 +49,7 @@ void main() {
     expect(p.state.keyLabel, '01:05');
     expect(p.state.canSwitchMode, isFalse);
     expect(notes.shown, startsWith('Recording 01:05'));
-    expect(notes.shown, endsWith('Stop,Sleep'));
+    expect(notes.shown, endsWith('Mark,Stop,Sleep'));
     await p.switchMode(0x0A);
     expect(camera.sent, isEmpty);
   });
@@ -199,7 +199,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     expect(camera.sent, isNot(contains('gps')));
 
-    final q = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications(), names);
+    final q = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications(), names, FakeRides());
     await Future<void>.delayed(Duration.zero);
     expect(q.state.gpsEnabled, isFalse);
     q.dispose();
@@ -214,7 +214,7 @@ void main() {
     camera.statusCtl.add(status(temp: 1));
     expect(notes.alerts, ['Camera: warm']);
     expect(p.state.heat, 'Warm');
-    expect(notes.shown, endsWith('GPS off · Warm | Record,Sleep'));
+    expect(notes.shown, endsWith('GPS off · Warm | Mark,Record,Sleep'));
     camera.statusCtl.add(status(temp: 2));
     expect(notes.alerts, ['Camera: warm', 'Camera: too hot to record']);
     camera.statusCtl.add(status());
@@ -274,7 +274,7 @@ void main() {
     final cam = FakeCamera()
       ..connected = true
       ..nearby = null; // a connected camera doesn't advertise
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings(), FakeRides());
     await q.connect();
     expect(q.state.phase, Phase.ready);
     q.dispose();
@@ -291,7 +291,7 @@ void main() {
 
   test('no camera: header stays short, full error goes to the message line', () async {
     final cam = FakeCamera()..nearby = null;
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings(), FakeRides());
     expect(q.state.message, isNull);
     await q.connect();
     expect(q.state.statusLine, 'Not connected');
@@ -301,7 +301,7 @@ void main() {
 
   test('unavailable buttons explain why instead of doing nothing', () async {
     final cam = FakeCamera();
-    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings());
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings(), FakeRides());
     final view = FakeView();
     q.attachView(view);
     await q.toggleRecord(); // not connected

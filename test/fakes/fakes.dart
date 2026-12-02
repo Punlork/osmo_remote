@@ -6,6 +6,9 @@ import 'package:osmo_remote/data/dji/dji_protocol.dart';
 import 'package:osmo_remote/data/location/gps_fix.dart';
 import 'package:osmo_remote/data/location/location_repository.dart';
 import 'package:osmo_remote/data/notification/notification_repository.dart';
+import 'package:osmo_remote/data/ride/place_repository.dart';
+import 'package:osmo_remote/data/ride/ride.dart';
+import 'package:osmo_remote/data/ride/ride_repository.dart';
 import 'package:osmo_remote/data/settings/settings_repository.dart';
 import 'package:osmo_remote/features/remote/remote_contract.dart';
 
@@ -87,8 +90,9 @@ class FakeLocation implements LocationRepository {
 class FakeNotifications implements NotificationRepository {
   final alerts = <String>[];
   String? shown;
+  final buttons = StreamController<String>.broadcast(sync: true);
   @override
-  Stream<String> get buttonPresses => const Stream.empty();
+  Stream<String> get buttonPresses => buttons.stream;
   @override
   Future<void> requestPermission() async {}
   @override
@@ -110,6 +114,30 @@ class FakeView implements RemoteView {
   void showAlert(CameraAlert alert) => shown.add(alert.kind);
   @override
   void showHint(String text) => hints.add(text);
+  final summaries = <Ride>[];
+  @override
+  void showRideSummary(Ride ride) => summaries.add(ride);
+}
+
+class FakeRides implements RideRepository {
+  final saved = <String, Ride>{};
+  @override
+  Future<List<Ride>> list() async => saved.values.toList()..sort((a, b) => b.start.compareTo(a.start));
+  @override
+  Future<Ride?> load(String id) async => saved[id];
+  @override
+  Future<void> save(Ride ride) async => saved[ride.id] = ride;
+  @override
+  Future<void> delete(String id) async => saved.remove(id);
+}
+
+/// Answers from [names] in order; null once they run out (as if offline).
+class FakePlaces implements PlaceRepository {
+  FakePlaces([List<String?>? names]) : names = names ?? [];
+  final List<String?> names;
+  int asked = 0;
+  @override
+  Future<String?> nameAt(double lat, double lon) async => names.length > asked ? names[asked++] : null;
 }
 
 CameraStatus status({

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/ride/ride.dart';
 import 'remote_state.dart';
 
 enum AlertKind { battery, card, heat, disconnected }
@@ -20,6 +21,9 @@ abstract interface class RemoteView {
 
   /// Short note when a tapped button can't act yet, e.g. "Connect the camera first".
   void showHint(String text);
+
+  /// A ride just ended: show its summary.
+  void showRideSummary(Ride ride);
 }
 
 /// What the remote screen may ask of its presenter. State changes are published via [Listenable].
@@ -45,6 +49,15 @@ abstract interface class RemotePresenter implements Listenable {
   /// Saves the user's own name for [preset]; empty resets it to "Custom N".
   Future<void> renamePreset(int preset, String name);
   Future<void> switchMode(int mode);
+
+  /// Bookmarks this moment of the ride (starts a ride if none is running).
+  Future<void> mark();
+
+  /// Ends the ride, saves it and shows its summary.
+  Future<void> endRide();
+
+  /// The screen came back to the foreground: shows a summary that ended while it was away.
+  void viewResumed();
 
   void dispose();
 }

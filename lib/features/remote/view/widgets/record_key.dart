@@ -7,7 +7,7 @@ import '../../../../core/theme/app_text.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/theme/palette.dart';
 
-/// A camera record key: machined ring, red lens that lights only while recording.
+/// The record key: a flat lens, solid red only while recording.
 class RecordKey extends StatefulWidget {
   const RecordKey({
     super.key,
@@ -34,7 +34,7 @@ class _RecordKeyState extends State<RecordKey> {
     final c = Palette.of(context);
     final on = widget.recording;
     final lens = on
-        ? c.lensLit
+        ? c.lensRec
         : widget.available
         ? c.lensIdle
         : c.lensOff;
@@ -56,28 +56,29 @@ class _RecordKeyState extends State<RecordKey> {
               constraints: const BoxConstraints(maxWidth: Sizes.recordKey, maxHeight: Sizes.recordKey),
               child: AspectRatio(
                 aspectRatio: 1,
-                child: Container(
-                  // Machined ring: a small tone shift inside one grey, lit from above.
-                  padding: const EdgeInsets.all(Sizes.ring),
+                child: AnimatedContainer(
+                  duration: Motion.lens,
+                  curve: Motion.ease,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: c.ring),
-                    border: Border.all(color: _focused ? c.primary : c.hairline, width: _focused ? Sizes.focusRing : 1),
+                    color: lens,
+                    // Hairline keeps the dark idle lens visible on the page; focus turns it into a ring.
+                    border: Border.all(
+                      color: _focused ? c.primary : (on ? lens : c.hairline),
+                      width: _focused ? Sizes.focusRing : 1,
+                    ),
                     boxShadow: [
-                      BoxShadow(color: c.ringShadow, blurRadius: Space.xxl, offset: const Offset(0, Space.md)),
+                      if (on) BoxShadow(color: c.lensGlow, blurRadius: Space.xxl, offset: const Offset(0, Space.md)),
                     ],
                   ),
-                  child: Container(
-                    padding: const EdgeInsets.all(Sizes.well),
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: c.well),
-                    child: AnimatedContainer(
-                      duration: Motion.lens,
-                      curve: Motion.ease,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(center: const Alignment(-0.3, -0.4), radius: 0.9, colors: lens),
+                  // Short screens (tablet landscape) shrink the key; the timer shrinks with it instead of wrapping.
+                  child: Padding(
+                    padding: const EdgeInsets.all(Space.lg),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(widget.label, style: text),
                       ),
-                      child: Center(child: Text(widget.label, style: text)),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:osmo_remote/app/app.dart';
 import 'package:osmo_remote/app/theme_presenter.dart';
 import 'package:osmo_remote/core/theme/palette.dart';
 import 'package:osmo_remote/features/remote/remote_presenter_impl.dart';
+import 'package:osmo_remote/features/ride/rides_presenter.dart';
 
 import 'fakes/fakes.dart';
 
@@ -23,8 +24,10 @@ void main() {
   // page background was still fading, so cards and text flashed against the page.
   testWidgets('palette and page background agree on every frame of a theme switch', (tester) async {
     final theme = ThemePresenter();
-    final remote = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications(), FakeSettings());
-    await tester.pumpWidget(OsmoRemoteApp(remote: remote, theme: theme));
+    final remote = RemotePresenterImpl(FakeCamera(), FakeLocation(), FakeNotifications(), FakeSettings(), FakeRides());
+    await tester.pumpWidget(
+      OsmoRemoteApp(remote: remote, theme: theme, rides: RidesPresenter(FakeRides(), FakePlaces())),
+    );
     final ctx = tester.element(find.text('Osmo Remote'));
 
     theme.cycle(); // system (light in tests) -> light: no change

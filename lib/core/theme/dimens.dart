@@ -25,8 +25,6 @@ abstract final class Sizes {
   static const focusRing = 2.0;
   static const dot = 8.0;
   static const recordKey = 280.0;
-  static const ring = 16.0; // machined ring around the lens
-  static const well = 8.0; // dark gap between ring and lens
 }
 
 abstract final class Motion {
