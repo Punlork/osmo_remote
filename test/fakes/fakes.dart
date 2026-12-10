@@ -25,8 +25,9 @@ class FakeCamera implements CameraRepository {
   Stream<void> get disconnects => dropCtl.stream;
   @override
   bool get isConnected => connected;
+  Object? findError; // thrown by find(), like Bluetooth being off
   @override
-  Future<String?> find() async => nearby;
+  Future<String?> find() async => findError == null ? nearby : throw findError!;
   int failAttaches = 0; // next N attaches throw, like a camera that is still off
   @override
   Future<void> attach(String cameraId, {void Function(ConnectStep)? onStep}) async {

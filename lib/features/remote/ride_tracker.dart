@@ -48,7 +48,8 @@ class RideTracker {
     final r = ride;
     if (r == null || f.hAccuracyM > _maxAccuracyM) return;
     final p = TrackPoint(f.time, f.lat, f.lon, f.speedMps);
-    if (r.points.isNotEmpty) r.distanceM += distanceM(r.points.last, p);
+    // Standing still, GPS jitter would add fake distance: only count steps made while moving.
+    if (r.points.isNotEmpty && f.speedMps >= _movingMps) r.distanceM += distanceM(r.points.last, p);
     r.points.add(p);
     // Standing still, GPS reports a few km/h of noise; only speeds well above its own error count as top speed.
     if (f.speedMps >= _movingMps && f.speedMps > 2 * f.speedAccuracyMps) r.topSpeedMps = max(r.topSpeedMps, f.speedMps);

@@ -25,6 +25,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       _notifications.buttonPresses.listen(_onButton),
     ];
     _settings.load().then((stored) {
+      if (_disposed) return;
       _stored = {...stored, ..._stored}; // keep anything learned before the load finished
       _seen.addAll([
         ...(stored['preset_seen'] ?? '').split(',').map(int.tryParse).whereType<int>(),
@@ -283,7 +284,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     if (_ride.active) _armRide();
     if (_phase == Phase.asleep) {
       // Woken by its power button on the kept link. The grace period skips statuses still in flight from before sleep.
-      if (s.powerMode == 3 || DateTime.now().difference(_asleepAt) < const Duration(seconds: 3)) return;
+      if (s.powerMode == 3 || clock.now().difference(_asleepAt) < const Duration(seconds: 3)) return;
       _onReady();
     }
     if (s.powerMode == 3 && _phase == Phase.ready) return _goAsleep();
@@ -321,9 +322,9 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     _phase = Phase.working;
     _note = note;
     _emit();
-    final until = DateTime.now().add(_reconnectFor);
+    final until = clock.now().add(_reconnectFor);
     try {
-      while (!_disposed && DateTime.now().isBefore(until)) {
+      while (!_disposed && clock.now().isBefore(until)) {
         try {
           await _camera.attach(id);
           if (_disposed) return;
@@ -404,7 +405,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
 
   void _goAsleep() {
     _stopGps();
-    _asleepAt = DateTime.now();
+    _asleepAt = clock.now();
     _phase = Phase.asleep;
     _emit();
   }
@@ -507,6 +508,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
       ? switch (e.error) {
           CameraError.notFound => S.noCamera,
           CameraError.rejected => S.rejected,
+          CameraError.bluetoothOff => S.bluetoothOff,
         }
       : S.connectFailed(e);
 
@@ -549,7 +551,7 @@ class RemotePresenterImpl extends ChangeNotifier implements RemotePresenter {
     }
     _stopGps();
     _rideTimer?.cancel();
-    if (_ride.active) _rides.save(_ride.end(clock.now()));
+    if (_ride.active) unawaited(_save(_ride.end(clock.now())));
     _view = null;
     _camera.disconnect();
     _notifications.hide();

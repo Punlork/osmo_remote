@@ -20,6 +20,7 @@ abstract final class S {
   static const reconnectingTitle = 'Reconnecting to camera';
   static const pressPower = 'Press the camera\'s power button. The app picks up by itself';
   static const rejected = 'Camera rejected the connection';
+  static const bluetoothOff = 'Bluetooth is off. Turn it on and try again.';
   static String connectFailed(Object e) => 'Connection failed: $e';
 
   // Gauges

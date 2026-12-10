@@ -152,6 +152,19 @@ void main() {
     });
   });
 
+  test('track: GPS jitter while standing still adds no distance', () {
+    ride((a, p, cam, loc, rides, notes, view) {
+      cam.statusCtl.add(status(recording: true));
+      for (final lat in [11.5600, 11.5601, 11.5599, 11.5601]) {
+        loc.fix = fix(clock.now(), lat, speed: 0.3);
+        a.elapse(const Duration(seconds: 1));
+      }
+      p.endRide();
+      a.flushMicrotasks();
+      expect(view.summaries.single.distanceM, 0);
+    });
+  });
+
   test('track: distance and top speed from good fixes; poor fixes are dropped', () {
     ride((a, p, cam, loc, rides, notes, view) {
       cam.statusCtl.add(status(recording: true));

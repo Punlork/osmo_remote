@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osmo_remote/core/utils/format.dart';
 import 'package:osmo_remote/core/utils/strings.dart';
+import 'package:osmo_remote/data/camera/camera_repository.dart';
 import 'package:osmo_remote/data/location/gps_fix.dart';
 import 'package:osmo_remote/features/remote/remote_contract.dart';
 import 'package:osmo_remote/features/remote/remote_presenter_impl.dart';
@@ -302,6 +303,14 @@ void main() {
     await q.connect();
     expect(q.state.statusLine, 'Not connected');
     expect(q.state.message, 'No camera found. Is it on, Bluetooth on, and DJI Mimo fully closed?');
+    q.dispose();
+  });
+
+  test('Bluetooth off: a plain message instead of a raw exception', () async {
+    final cam = FakeCamera()..findError = CameraException(CameraError.bluetoothOff);
+    final q = RemotePresenterImpl(cam, FakeLocation(), FakeNotifications(), FakeSettings(), FakeRides());
+    await q.connect();
+    expect(q.state.message, 'Bluetooth is off. Turn it on and try again.');
     q.dispose();
   });
 

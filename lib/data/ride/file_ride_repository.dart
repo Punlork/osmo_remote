@@ -8,6 +8,8 @@ import 'ride_repository.dart';
 
 /// [RideRepository] as JSON files in the app's documents folder: `<id>.json` (ride) and `<id>.track.json` (GPS track).
 class FileRideRepository implements RideRepository {
+  int _tmpSeq = 0;
+
   Future<Directory> get _dir async {
     final d = Directory('${(await getApplicationDocumentsDirectory()).path}/rides');
     return d.create(recursive: true);
@@ -20,8 +22,8 @@ class FileRideRepository implements RideRepository {
       if (f is! File || !f.path.endsWith('.json') || f.path.endsWith('.track.json')) continue;
       try {
         rides.add(Ride.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>));
-      } on FormatException {
-        // A half-written file (app killed mid-save) must not hide every other ride.
+      } catch (_) {
+        // A half-written or old-format file must not hide every other ride.
       }
     }
     return rides..sort((a, b) => b.start.compareTo(a.start));
@@ -53,7 +55,7 @@ class FileRideRepository implements RideRepository {
 
   /// Write to a temp file and rename, so a crash never leaves a half-written ride.
   Future<void> _write(File f, String text) async {
-    final tmp = File('${f.path}.tmp');
+    final tmp = File('${f.path}.${_tmpSeq++}.tmp'); // own name per save: two saves at once must not share one temp file
     await tmp.writeAsString(text, flush: true);
     await tmp.rename(f.path);
   }

@@ -15,7 +15,11 @@ class RidesPresenter extends ChangeNotifier {
   bool loaded = false;
 
   Future<void> refresh() async {
-    rides = await _rides.list();
+    try {
+      rides = await _rides.list();
+    } catch (_) {
+      // Folder unreadable: show what we have instead of a blank screen forever.
+    }
     loaded = true;
     notifyListeners();
   }

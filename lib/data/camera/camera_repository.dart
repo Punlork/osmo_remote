@@ -3,7 +3,7 @@ import '../location/gps_fix.dart';
 
 enum ConnectStep { connecting, pairing }
 
-enum CameraError { notFound, rejected }
+enum CameraError { notFound, rejected, bluetoothOff }
 
 class CameraException implements Exception {
   CameraException(this.error);

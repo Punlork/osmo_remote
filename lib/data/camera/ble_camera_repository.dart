@@ -34,15 +34,21 @@ class BleCameraRepository implements CameraRepository {
 
   @override
   Future<String?> find() async {
+    if (await FlutterBluePlus.adapterState.first == BluetoothAdapterState.off) {
+      throw CameraException(CameraError.bluetoothOff);
+    }
     final found = <ScanResult>[];
     final scan = FlutterBluePlus.onScanResults.listen(
       (rs) => found
         ..clear()
         ..addAll(rs.where(_isDji)),
     );
-    await FlutterBluePlus.startScan(timeout: const Duration(seconds: 6));
-    await FlutterBluePlus.isScanning.where((s) => !s).first;
-    await scan.cancel();
+    try {
+      await FlutterBluePlus.startScan(timeout: const Duration(seconds: 6));
+      await FlutterBluePlus.isScanning.where((s) => !s).first;
+    } finally {
+      await scan.cancel();
+    }
     if (found.isEmpty) return null;
     found.sort((a, b) => b.rssi.compareTo(a.rssi));
     return found.first.device.remoteId.str;

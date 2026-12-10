@@ -2,6 +2,12 @@
 
 Flutter phone remote for the DJI Osmo Action 5 Pro over Bluetooth, built for a handlebar mount.
 
+**Engineering highlights**
+- DJI's binary BLE protocol (framing, CRC16/CRC32) ported from their C reference demo to Dart: DJI has no app API for this camera
+- Built for an unreliable link: reconnect after battery swaps and lost links, sleep/wake via the camera's power button, GPS watchdog
+- Testable MVP: a pure Dart presenter with fakes, 52 tests named as behaviour; rides saved by temp file + rename so a crash loses nothing
+- CI: analyze, test, and a signed arm64 APK on every version tag
+
 - Connect + pair, big record key with timer
 - Live gauges: battery, card time left, video format
 - One-tap modes (Video, Slow-mo, Timelapse, Hyperlapse, Night, Photo), Quick switch
