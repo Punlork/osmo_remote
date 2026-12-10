@@ -223,6 +223,12 @@ void main() {
     expect(notes.alerts.length, 3);
   });
 
+  test('heat: an undocumented level above 3 alerts as overheating instead of crashing', () {
+    camera.statusCtl.add(status(temp: 4));
+    expect(notes.alerts, ['Camera: overheating']);
+    expect(p.state.heat, 'Overheating');
+  });
+
   test('only presets the camera has shown are listed', () {
     expect(p.state.presets, isEmpty);
     camera.statusCtl.add(status(user: 3));

@@ -223,8 +223,8 @@ class CameraStatus {
   String get photoSize => _photoSize[resolution] ?? '?';
   String get eisName => _eis[eis] ?? '?';
 
-  /// Short heat warning, or null at normal temperature.
-  String? get heat => const {1: 'Warm', 2: 'Too hot to record', 3: 'Overheating'}[temp];
+  /// Short heat warning, or null at normal temperature. Levels above 3 are not documented: treat them as overheating.
+  String? get heat => temp == 0 ? null : const {1: 'Warm', 2: 'Too hot to record'}[temp] ?? 'Overheating';
   bool get timelapse => mode == 0x02 || mode == 0x0A;
 
   /// Short settings label, e.g. "4K 30 HB" or "Slow-mo 1080p 240". Used to name custom presets.
